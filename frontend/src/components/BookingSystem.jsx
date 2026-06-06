@@ -1,31 +1,20 @@
 import React, { useState } from 'react';
 import { Calendar, Clock, CreditCard, CheckCircle } from 'lucide-react';
-import { facilities, timeSlots } from '../mock';
+import { timeSlots, getSlotPrice } from '../mock';
 import { Calendar as CalendarComponent } from './ui/calendar';
 import { format } from 'date-fns';
 
 const BookingSystem = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [selectedFacility, setSelectedFacility] = useState('football-5v5');
   const [selectedSlots, setSelectedSlots] = useState([]);
   const [filterCategory, setFilterCategory] = useState('all');
   const [bookingDetails, setBookingDetails] = useState({ name: '', phone: '', notes: '' });
   const [showConfirmation, setShowConfirmation] = useState(false);
 
-  const facilityTypeMap = {
-    'football-5v5': '5v5',
-    'football-7v7': '7v7',
-    'cricket-single': 'single',
-    'cricket-double': 'double'
-  };
-
   const categories = [
     { id: 'all', label: 'All (24hrs)', icon: '🕐' },
-    { id: 'midnight', label: 'Midnight', icon: '🌙' },
-    { id: 'morning', label: 'Morning', icon: '🌅' },
-    { id: 'afternoon', label: 'Afternoon', icon: '☀️' },
-    { id: 'evening', label: 'Evening', icon: '🌆' },
-    { id: 'night', label: 'Night', icon: '🌃' }
+    { id: 'morning', label: 'Morning (7am-5pm)', icon: '☀️' },
+    { id: 'night', label: 'Night (5pm-7am)', icon: '🌙' }
   ];
 
   const toggleSlot = (slot) => {
@@ -37,8 +26,10 @@ const BookingSystem = () => {
   };
 
   const calculateTotal = () => {
-    const facilityKey = facilityTypeMap[selectedFacility];
-    return selectedSlots.reduce((sum, slot) => sum + slot.price[facilityKey], 0);
+    return selectedSlots.reduce((sum, slot) => {
+      const price = getSlotPrice(selectedDate, slot.slot);
+      return sum + price;
+    }, 0);
   };
 
   const calculateAdvance = () => {
@@ -50,7 +41,6 @@ const BookingSystem = () => {
     // Mock booking - in real app, this would call backend API
     console.log('Booking:', {
       date: selectedDate,
-      facility: selectedFacility,
       slots: selectedSlots,
       details: bookingDetails,
       total: calculateTotal(),
@@ -69,7 +59,8 @@ const BookingSystem = () => {
     ? timeSlots 
     : timeSlots.filter(slot => slot.category === filterCategory);
 
-  const facilityKey = facilityTypeMap[selectedFacility];
+  const dayOfWeek = selectedDate.getDay();
+  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
 
   return (
     <section id="booking" className="py-20 md:py-32 bg-gradient-to-b from-black to-[#0a0a0a] relative">
@@ -86,64 +77,46 @@ const BookingSystem = () => {
             <span className="block text-[#9EFF00] neon-glow">SLOT NOW</span>
           </h2>
           <p className="text-gray-400 text-lg">
-            Select date, facility & time slots - pay online instantly
+            Select date & time slots - pay online instantly
           </p>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
           {/* Left Column - Selection */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Step 1: Date & Facility */}
+            {/* Step 1: Date Selection */}
             <div className="feature-card">
               <div className="flex items-center space-x-2 mb-6">
                 <div className="w-8 h-8 rounded-full bg-[#9EFF00] flex items-center justify-center text-black font-bold">
                   1
                 </div>
-                <h3 className="text-xl font-bold" style={{ fontFamily: 'Orbitron, sans-serif' }}>Select Date & Facility</h3>
+                <h3 className="text-xl font-bold" style={{ fontFamily: 'Orbitron, sans-serif' }}>Select Date</h3>
               </div>
 
-              <div className="grid md:grid-cols-2 gap-6">
-                {/* Date Picker */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-3">Date</label>
-                  <div className="bg-black/50 p-4 rounded-lg border border-[#9EFF00]/20">
-                    <CalendarComponent
-                      mode="single"
-                      selected={selectedDate}
-                      onSelect={setSelectedDate}
-                      className="rounded-md"
-                      disabled={(date) => date < new Date()}
-                    />
-                  </div>
+              <div className="max-w-md">
+                <div className="bg-black/50 p-4 rounded-lg border border-[#9EFF00]/20">
+                  <CalendarComponent
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={setSelectedDate}
+                    className="rounded-md"
+                    disabled={(date) => date < new Date()}
+                  />
                 </div>
-
-                {/* Facility Selection */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-3">Facility</label>
-                  <div className="space-y-3">
-                    {facilities.map((facility) => (
-                      <button
-                        key={facility.id}
-                        onClick={() => setSelectedFacility(facility.id)}
-                        className={`w-full p-4 rounded-lg border-2 transition-all text-left ${
-                          selectedFacility === facility.id
-                            ? 'bg-[#9EFF00] border-[#9EFF00] text-black'
-                            : 'bg-black/50 border-[#9EFF00]/20 text-white hover:border-[#9EFF00]'
-                        }`}
-                      >
-                        <div className="flex items-center space-x-3">
-                          <span className="text-2xl">{facility.icon}</span>
-                          <div>
-                            <div className="font-bold">{facility.name}</div>
-                            <div className={`text-xs ${
-                              selectedFacility === facility.id ? 'text-black/70' : 'text-gray-400'
-                            }`}>
-                              {facility.description}
-                            </div>
-                          </div>
-                        </div>
-                      </button>
-                    ))}
+                <div className="mt-4 p-4 bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-lg">
+                  <div className="text-sm font-semibold text-white mb-2">Pricing for {format(selectedDate, 'EEEE, MMM dd')}:</div>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <div className="text-gray-400">Morning (7am-5pm)</div>
+                      <div className="text-[#9EFF00] text-xl font-bold">₹{isWeekend ? '800' : '700'}/hr</div>
+                    </div>
+                    <div>
+                      <div className="text-gray-400">Night (5pm-7am)</div>
+                      <div className="text-[#9EFF00] text-xl font-bold">₹{isWeekend ? '1000' : '900'}/hr</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 text-xs text-gray-500">
+                    {isWeekend ? '📅 Weekend pricing' : '📅 Weekday pricing'}
                   </div>
                 </div>
               </div>
@@ -179,7 +152,8 @@ const BookingSystem = () => {
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-h-96 overflow-y-auto pr-2">
                 {filteredSlots.map((slot) => {
                   const isSelected = selectedSlots.find(s => s.id === slot.id);
-                  const isBooked = Math.random() > 0.8; // Mock booked slots
+                  const isBooked = Math.random() > 0.85; // Mock booked slots
+                  const price = getSlotPrice(selectedDate, slot.slot);
 
                   return (
                     <button
@@ -196,7 +170,7 @@ const BookingSystem = () => {
                     >
                       <div className="text-sm font-bold">{slot.time}</div>
                       <div className="text-xs mt-1">
-                        {isBooked ? 'Booked' : `₹${slot.price[facilityKey]}`}
+                        {isBooked ? 'Booked' : `₹${price}`}
                       </div>
                     </button>
                   );
@@ -261,8 +235,8 @@ const BookingSystem = () => {
                   <span className="font-semibold">{format(selectedDate, 'EEE, dd MMM, yyyy')}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-400">Facility</span>
-                  <span className="font-semibold">{facilities.find(f => f.id === selectedFacility)?.name}</span>
+                  <span className="text-gray-400">Day Type</span>
+                  <span className="font-semibold text-[#9EFF00]">{isWeekend ? 'Weekend' : 'Weekday'}</span>
                 </div>
               </div>
 
@@ -272,12 +246,15 @@ const BookingSystem = () => {
                   <p className="text-sm text-gray-500 italic">No slots selected yet</p>
                 ) : (
                   <div className="space-y-2">
-                    {selectedSlots.map((slot) => (
-                      <div key={slot.id} className="flex justify-between text-sm">
-                        <span>{slot.time}</span>
-                        <span className="text-[#9EFF00]">₹{slot.price[facilityKey]}</span>
-                      </div>
-                    ))}
+                    {selectedSlots.map((slot) => {
+                      const price = getSlotPrice(selectedDate, slot.slot);
+                      return (
+                        <div key={slot.id} className="flex justify-between text-sm">
+                          <span>{slot.time}</span>
+                          <span className="text-[#9EFF00]">₹{price}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

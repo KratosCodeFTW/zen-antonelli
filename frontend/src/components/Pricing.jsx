@@ -1,56 +1,67 @@
 import React from 'react';
-import { Check, Star } from 'lucide-react';
+import { Check } from 'lucide-react';
 
 const Pricing = () => {
   const pricingPlans = [
     {
-      name: 'Midnight Special',
-      time: '12AM - 6AM',
-      football5v5: 700,
-      football7v7: 900,
-      cricketSingle: 500,
-      cricketDouble: 800,
-      badge: 'LATE NIGHT',
-      features: ['Late-night access', 'Full floodlights', 'Changing rooms', 'Free parking']
+      name: 'Weekday Morning',
+      time: '7:00 AM - 5:00 PM',
+      days: 'Monday - Friday',
+      price: 700,
+      badge: 'BEST VALUE',
+      features: [
+        'Full 10-hour access',
+        'All facilities available',
+        'Professional floodlights',
+        'Changing rooms & showers',
+        'Free parking',
+        'CCTV security'
+      ]
     },
     {
-      name: 'Morning Slot',
-      time: '6AM - 12PM',
-      football5v5: 800,
-      football7v7: 1000,
-      cricketSingle: 600,
-      cricketDouble: 900,
-      features: ['Refreshing morning play', 'Full floodlights', 'Changing rooms', 'Free parking']
-    },
-    {
-      name: 'Afternoon Slot',
-      time: '12PM - 4PM',
-      football5v5: 1000,
-      football7v7: 1200,
-      cricketSingle: 800,
-      cricketDouble: 1100,
+      name: 'Weekday Night',
+      time: '5:00 PM - 7:00 AM',
+      days: 'Monday - Friday',
+      price: 900,
       badge: 'POPULAR',
       popular: true,
-      features: ['Peak daytime', 'Full floodlights', 'Changing rooms', 'Café nearby']
+      features: [
+        'Full 14-hour access',
+        'All facilities available',
+        'Professional floodlights',
+        'Changing rooms & showers',
+        'Free parking',
+        'CCTV security'
+      ]
     },
     {
-      name: 'Evening Slot',
-      time: '4PM - 8PM',
-      football5v5: 1200,
-      football7v7: 1400,
-      cricketSingle: 1000,
-      cricketDouble: 1300,
+      name: 'Weekend Morning',
+      time: '7:00 AM - 5:00 PM',
+      days: 'Saturday - Sunday',
+      price: 800,
+      features: [
+        'Full 10-hour access',
+        'All facilities available',
+        'Professional floodlights',
+        'Changing rooms & showers',
+        'Free parking',
+        'CCTV security'
+      ]
+    },
+    {
+      name: 'Weekend Night',
+      time: '5:00 PM - 7:00 AM',
+      days: 'Saturday - Sunday',
+      price: 1000,
       badge: 'PRIME TIME',
-      features: ['Most popular time', 'Full floodlights', 'Changing rooms', 'Free parking']
-    },
-    {
-      name: 'Night Slot',
-      time: '8PM - 12AM',
-      football5v5: 900,
-      football7v7: 1100,
-      cricketSingle: 700,
-      cricketDouble: 1000,
-      features: ['Cool night play', 'Full floodlights', 'Changing rooms', 'Free parking']
+      features: [
+        'Full 14-hour access',
+        'All facilities available',
+        'Professional floodlights',
+        'Changing rooms & showers',
+        'Free parking',
+        'CCTV security'
+      ]
     }
   ];
 
@@ -69,16 +80,16 @@ const Pricing = () => {
             </span>
           </div>
           <h2 className="text-4xl md:text-6xl font-black mb-4" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-            NO HIDDEN
-            <span className="block text-[#9EFF00] neon-glow">CHARGES</span>
+            SIMPLE &
+            <span className="block text-[#9EFF00] neon-glow">AFFORDABLE</span>
           </h2>
           <p className="text-gray-400 text-lg">
-            Pay only for what you book. All prices per hour.
+            No hidden charges. Pay per hour for unlimited access.
           </p>
         </div>
 
         {/* Pricing Cards */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 mb-12">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 mb-12 max-w-7xl mx-auto">
           {pricingPlans.map((plan, index) => (
             <div
               key={index}
@@ -99,33 +110,16 @@ const Pricing = () => {
               <h3 className="text-2xl font-black mb-2" style={{ fontFamily: 'Orbitron, sans-serif' }}>
                 {plan.name}
               </h3>
-              <div className="text-gray-400 mb-6">{plan.time}</div>
+              <div className="text-gray-400 mb-2">{plan.days}</div>
+              <div className="text-sm text-gray-500 mb-6">{plan.time}</div>
 
               {/* Pricing */}
-              <div className="space-y-3 mb-6 pb-6 border-b border-[#9EFF00]/20">
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-gray-400">5v5 Football Turf</span>
-                  <span className="text-xl font-bold text-[#9EFF00]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                    ₹{plan.football5v5}
+              <div className="mb-6 pb-6 border-b border-[#9EFF00]/20">
+                <div className="flex items-baseline justify-center">
+                  <span className="text-5xl font-black text-[#9EFF00]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                    ₹{plan.price}
                   </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-gray-400">7v7 Football Turf</span>
-                  <span className="text-xl font-bold text-[#9EFF00]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                    ₹{plan.football7v7}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-gray-400">Single Cricket Net</span>
-                  <span className="text-xl font-bold text-[#9EFF00]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                    ₹{plan.cricketSingle}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-gray-400">Double Cricket Net</span>
-                  <span className="text-xl font-bold text-[#9EFF00]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                    ₹{plan.cricketDouble}
-                  </span>
+                  <span className="text-gray-400 ml-2">/hour</span>
                 </div>
               </div>
 
@@ -149,19 +143,34 @@ const Pricing = () => {
                 }`}
                 style={{ fontFamily: 'Orbitron, sans-serif' }}
               >
-                Book This Slot
+                Book Now
               </button>
             </div>
           ))}
         </div>
 
-        {/* Note */}
-        <div className="max-w-3xl mx-auto text-center">
-          <div className="bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-2xl p-6">
-            <p className="text-gray-300">
-              💡 <strong>All prices are per hour</strong> and include access to changing rooms, parking, and facilities. 
-              Advance payment (30%) secures your slot. Remaining amount due at venue.
-            </p>
+        {/* Pricing Info */}
+        <div className="max-w-4xl mx-auto">
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-2xl p-6">
+              <h4 className="text-lg font-bold text-[#9EFF00] mb-3" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                🏟️ All Facilities Included
+              </h4>
+              <p className="text-gray-300 text-sm leading-relaxed">
+                Every booking includes access to our premium football turfs (5v5 & 7v7) and cricket practice nets. 
+                No additional charges for facility switching during your booked time.
+              </p>
+            </div>
+            
+            <div className="bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-2xl p-6">
+              <h4 className="text-lg font-bold text-[#9EFF00] mb-3" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                💳 Flexible Payment
+              </h4>
+              <p className="text-gray-300 text-sm leading-relaxed">
+                Pay just 30% advance to secure your slot. Remaining amount due at venue. 
+                Instant WhatsApp confirmation upon booking.
+              </p>
+            </div>
           </div>
         </div>
       </div>
