@@ -10,6 +10,7 @@ const BookingSystem = () => {
   const [filterCategory, setFilterCategory] = useState('all');
   const [bookingDetails, setBookingDetails] = useState({ name: '', phone: '', notes: '' });
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
 
   const categories = [
     { id: 'all', label: 'All (24hrs)', icon: '🕐' },
@@ -38,7 +39,12 @@ const BookingSystem = () => {
 
   const handleBooking = (e) => {
     e.preventDefault();
-    // Mock booking - in real app, this would call backend API
+    // Show payment modal first
+    setShowPayment(true);
+  };
+
+  const handlePaymentComplete = () => {
+    // Mock booking - in real app, this would call backend API after payment verification
     console.log('Booking:', {
       date: selectedDate,
       slots: selectedSlots,
@@ -46,6 +52,7 @@ const BookingSystem = () => {
       total: calculateTotal(),
       advance: calculateAdvance()
     });
+    setShowPayment(false);
     setShowConfirmation(true);
     setTimeout(() => {
       setShowConfirmation(false);
@@ -299,6 +306,59 @@ const BookingSystem = () => {
           </div>
         </div>
       </div>
+
+      {/* Payment Modal */}
+      {showPayment && (
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[#0a0a0a] border-2 border-[#9EFF00] rounded-2xl p-8 max-w-md w-full">
+            <h3 className="text-2xl font-black mb-4 text-center" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+              COMPLETE PAYMENT
+            </h3>
+            
+            <div className="bg-white p-4 rounded-lg mb-4">
+              <img 
+                src="https://customer-assets.emergentagent.com/job_zen-antonelli-5/artifacts/jk0hfah0_WhatsApp%20Image%202026-07-11%20at%2012.10.11%20PM.jpeg"
+                alt="Payment QR Code"
+                className="w-full h-auto"
+              />
+            </div>
+
+            <div className="text-center mb-4">
+              <p className="text-gray-400 text-sm mb-2">Scan QR code with any UPI app</p>
+              <p className="text-[#9EFF00] font-bold text-lg">UPI ID: bharathuvaraj85@okicici</p>
+            </div>
+
+            <div className="bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-lg p-4 mb-4">
+              <div className="flex justify-between mb-2">
+                <span className="text-gray-400">Amount to Pay (30% advance)</span>
+                <span className="text-[#9EFF00] text-xl font-bold">₹{calculateAdvance()}</span>
+              </div>
+              <div className="text-xs text-gray-500">
+                Remaining ₹{calculateTotal() - calculateAdvance()} due at venue
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <button
+                onClick={handlePaymentComplete}
+                className="w-full neon-button py-3"
+              >
+                I've Completed Payment
+              </button>
+              <button
+                onClick={() => setShowPayment(false)}
+                className="w-full py-3 bg-white/5 border border-white/20 text-white rounded-lg hover:bg-white/10 transition-all font-semibold"
+              >
+                Cancel
+              </button>
+            </div>
+
+            <p className="text-xs text-center text-gray-500 mt-4">
+              After payment, click "I've Completed Payment" to confirm your booking
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Confirmation Modal */}
       {showConfirmation && (
