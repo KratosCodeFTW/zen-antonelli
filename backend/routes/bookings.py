@@ -173,3 +173,123 @@ async def cancel_booking(booking_id: str):
         raise HTTPException(status_code=404, detail="Booking not found")
     
     return {'message': 'Booking cancelled successfully. Slots are now available.', 'booking_id': booking_id}
+
+
+from pydantic import BaseModel
+from typing import List as _List
+
+class RecurringBookingCreate(BaseModel):
+    customer_name: str
+    customer_phone: str
+    start_date: str          # ISO date
+    weeks: int               # number of weeks (max 4)
+    slot_ids: _List[int]     # slot IDs to repeat weekly
+    slots_meta: _List[dict]  # [{slot_id, time, type}] to price correctly
+    special_notes: Optional[str] = ""
+
+
+def _get_price(slot_type: str, is_weekend: bool) -> int:
+    if slot_type == 'morning':
+        return 800 if is_weekend else 700
+    return 1000 if is_weekend else 900
+
+
+@router.post("/recurring")
+async def create_recurring_booking(payload: RecurringBookingCreate):
+    """
+    Book the same slot(s) every week for N weeks. Skips weeks where any slot is already booked.
+    Returns per-week results.
+    """
+    db = get_db()
+
+    if payload.weeks < 1 or payload.weeks > 4:
+        raise HTTPException(status_code=400, detail="Weeks must be between 1 and 4")
+    if not payload.slot_ids:
+        raise HTTPException(status_code=400, detail="At least one slot must be selected")
+    if not payload.customer_name or len(payload.customer_name.strip()) < 2:
+        raise HTTPException(status_code=400, detail="Valid customer name is required")
+    if not payload.customer_phone or len(payload.customer_phone) < 10:
+        raise HTTPException(status_code=400, detail="Valid phone number is required")
+
+    from datetime import timedelta
+    start = datetime.fromisoformat(payload.start_date)
+    slot_type_map = {s['slot_id']: s['type'] for s in payload.slots_meta}
+    slot_time_map = {s['slot_id']: s['time'] for s in payload.slots_meta}
+
+    results = []
+    for w in range(payload.weeks):
+        this_date = start + timedelta(weeks=w)
+        date_str = this_date.strftime('%Y-%m-%d')
+        is_weekend = this_date.weekday() in [5, 6]
+
+        # Check availability
+        existing = await db.bookings.find({
+            'booking_date': date_str,
+            'status': 'confirmed'
+        }).to_list(1000)
+        taken = set()
+        for b in existing:
+            for s in b['slots']:
+                taken.add(s['slot_id'])
+        blocked = await db.blocked_slots.find_one({'date': date_str})
+        if blocked:
+            for sid in blocked.get('slot_ids', []):
+                taken.add(sid)
+
+        conflicts = [sid for sid in payload.slot_ids if sid in taken]
+        if conflicts:
+            results.append({
+                'week': w + 1,
+                'date': date_str,
+                'status': 'skipped',
+                'reason': f'Slots {conflicts} already booked'
+            })
+            continue
+
+        # Build slots with correct pricing
+        slots = []
+        total_amount = 0
+        for sid in payload.slot_ids:
+            slot_type = slot_type_map.get(sid, 'morning')
+            price = _get_price(slot_type, is_weekend)
+            slots.append({
+                'slot_id': sid,
+                'time': slot_time_map.get(sid, ''),
+                'type': slot_type,
+                'price': price,
+            })
+            total_amount += price
+
+        advance_paid = round(total_amount * 0.3)
+        booking = Booking(
+            customer_name=payload.customer_name,
+            customer_phone=payload.customer_phone,
+            booking_date=date_str,
+            slots=slots,
+            total_amount=total_amount,
+            advance_paid=advance_paid,
+            remaining_amount=total_amount - advance_paid,
+            special_notes=payload.special_notes,
+            is_weekend=is_weekend,
+        )
+        doc = serialize_booking(booking.dict())
+        await db.bookings.insert_one(doc)
+        results.append({
+            'week': w + 1,
+            'date': date_str,
+            'status': 'confirmed',
+            'booking_id': booking.booking_id,
+            'total_amount': total_amount,
+            'advance_paid': advance_paid,
+        })
+
+    confirmed_count = sum(1 for r in results if r['status'] == 'confirmed')
+    total_advance = sum(r.get('advance_paid', 0) for r in results if r['status'] == 'confirmed')
+
+    return {
+        'total_weeks': payload.weeks,
+        'confirmed': confirmed_count,
+        'skipped': payload.weeks - confirmed_count,
+        'total_advance_due': total_advance,
+        'results': results,
+    }

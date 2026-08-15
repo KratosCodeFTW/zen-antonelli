@@ -1,126 +1,160 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, X, Phone } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Link, useLocation } from 'react-router-dom';
 
-const Header = () => {
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+const nav = [
+  { label: 'Home', id: 'home' },
+  { label: 'Manifesto', id: 'features' },
+  { label: 'Book', id: 'booking' },
+  { label: 'Rates', id: 'pricing' },
+  { label: 'Frames', id: 'gallery' },
+  { label: 'Contact', id: 'contact' },
+];
+
+export default function Header() {
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    window.addEventListener('scroll', onScroll);
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const scrollToSection = (id) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-      setIsMobileMenuOpen(false);
-    }
+  const scrollTo = (id) => {
+    setOpen(false);
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const onHomePage = location.pathname === '/';
+
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        isScrolled ? 'bg-black/90 backdrop-blur-md border-b border-[#9EFF00]/20' : 'bg-transparent'
-      }`}
-    >
-      <div className="container mx-auto px-4 lg:px-8">
-        <div className="flex items-center justify-between h-20">
-          {/* Logo */}
-          <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 bg-gradient-to-br from-[#9EFF00] to-[#7acc00] rounded-lg flex items-center justify-center transform rotate-45">
-              <span className="text-2xl font-black text-black transform -rotate-45">A</span>
+    <>
+      <motion.header
+        initial={{ y: -30, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
+          scrolled || !onHomePage ? 'bg-black/70 backdrop-blur-xl border-b border-white/10' : 'bg-transparent'
+        }`}
+      >
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-5 md:px-12 lg:px-16">
+          {/* Logo lockup */}
+          <Link to="/" className="flex items-center gap-3">
+            <div className="relative h-7 w-7">
+              <div className="absolute inset-0 rotate-45 border-2 border-[#9EFF00]" />
+              <div className="absolute inset-[7px] rotate-45 bg-[#9EFF00]" />
             </div>
-            <div>
-              <h1 className="text-xl font-black tracking-tight text-white" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                APEX SPORTS
-              </h1>
-              <p className="text-xs text-[#9EFF00] tracking-widest" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                ARENA
-              </p>
+            <div className="leading-none">
+              <div
+                className="text-sm font-black tracking-[0.15em] text-white"
+                style={{ fontFamily: 'Orbitron, sans-serif' }}
+              >
+                APEX
+              </div>
+              <div
+                className="text-[9px] tracking-[0.35em] text-[#9EFF00]"
+                style={{ fontFamily: 'Orbitron, sans-serif' }}
+              >
+                SPORTS · ARENA
+              </div>
             </div>
-          </div>
+          </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center space-x-8">
-            <button onClick={() => scrollToSection('home')} className="text-white hover:text-[#9EFF00] transition-colors font-medium">
-              Home
-            </button>
-            <button onClick={() => scrollToSection('features')} className="text-white hover:text-[#9EFF00] transition-colors font-medium">
-              Features
-            </button>
-            <button onClick={() => scrollToSection('booking')} className="text-white hover:text-[#9EFF00] transition-colors font-medium">
-              Book Now
-            </button>
-            <button onClick={() => scrollToSection('pricing')} className="text-white hover:text-[#9EFF00] transition-colors font-medium">
-              Pricing
-            </button>
-            <button onClick={() => scrollToSection('gallery')} className="text-white hover:text-[#9EFF00] transition-colors font-medium">
-              Gallery
-            </button>
-            <button onClick={() => scrollToSection('contact')} className="text-white hover:text-[#9EFF00] transition-colors font-medium">
-              Contact
-            </button>
-          </nav>
-
-          {/* CTA Button */}
-          <div className="hidden md:flex items-center space-x-4">
-            <a href="tel:+919361932501" className="flex items-center space-x-2 text-white hover:text-[#9EFF00] transition-colors">
-              <Phone size={18} />
-              <span className="font-medium">+91 93619 32501</span>
-            </a>
-            <button
-              onClick={() => scrollToSection('booking')}
-              className="neon-button"
+          {/* Desktop nav */}
+          {onHomePage && (
+            <nav
+              className="hidden md:flex items-center gap-8 text-[11px] uppercase tracking-[0.3em] text-white/70"
+              style={{ fontFamily: 'Orbitron, sans-serif' }}
             >
-              Book Now
+              {nav.map((n) => (
+                <button
+                  key={n.id}
+                  onClick={() => scrollTo(n.id)}
+                  className="relative transition-colors hover:text-white"
+                >
+                  <span>{n.label}</span>
+                  <span className="absolute -bottom-1 left-0 h-px w-0 bg-[#9EFF00] transition-all duration-500 group-hover:w-full" />
+                </button>
+              ))}
+            </nav>
+          )}
+
+          {/* Right actions */}
+          <div className="flex items-center gap-3">
+            {onHomePage ? (
+              <button
+                onClick={() => scrollTo('booking')}
+                data-testid="header-book-btn"
+                className="hidden md:inline-flex items-center gap-2 rounded-full bg-[#9EFF00] px-5 py-2.5 text-black text-[11px] font-bold uppercase tracking-[0.2em] hover:scale-[1.03] transition-transform"
+                style={{ fontFamily: 'Orbitron, sans-serif' }}
+              >
+                Book →
+              </button>
+            ) : (
+              <Link
+                to="/"
+                className="hidden md:inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-2.5 text-white text-[11px] font-bold uppercase tracking-[0.2em] hover:border-[#9EFF00] hover:text-[#9EFF00] transition-colors"
+                style={{ fontFamily: 'Orbitron, sans-serif' }}
+              >
+                ← Home
+              </Link>
+            )}
+
+            {/* Mobile toggle */}
+            <button
+              className="md:hidden relative h-8 w-8"
+              onClick={() => setOpen((v) => !v)}
+              aria-label="menu"
+            >
+              <span
+                className={`absolute left-0 h-px w-8 bg-white transition-all duration-500 ${
+                  open ? 'top-[15px] rotate-45' : 'top-2'
+                }`}
+              />
+              <span
+                className={`absolute left-0 h-px w-8 bg-white transition-all duration-500 ${
+                  open ? 'top-[15px] -rotate-45' : 'top-5'
+                }`}
+              />
             </button>
           </div>
-
-          {/* Mobile Menu Button */}
-          <button
-            className="md:hidden text-white hover:text-[#9EFF00] transition-colors"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          >
-            {isMobileMenuOpen ? <X size={28} /> : <Menu size={28} />}
-          </button>
         </div>
+      </motion.header>
 
-        {/* Mobile Menu */}
-        {isMobileMenuOpen && (
-          <div className="md:hidden py-4 border-t border-[#9EFF00]/20">
-            <nav className="flex flex-col space-y-4">
-              <button onClick={() => scrollToSection('home')} className="text-white hover:text-[#9EFF00] transition-colors text-left">
-                Home
-              </button>
-              <button onClick={() => scrollToSection('features')} className="text-white hover:text-[#9EFF00] transition-colors text-left">
-                Features
-              </button>
-              <button onClick={() => scrollToSection('booking')} className="text-white hover:text-[#9EFF00] transition-colors text-left">
-                Book Now
-              </button>
-              <button onClick={() => scrollToSection('pricing')} className="text-white hover:text-[#9EFF00] transition-colors text-left">
-                Pricing
-              </button>
-              <button onClick={() => scrollToSection('gallery')} className="text-white hover:text-[#9EFF00] transition-colors text-left">
-                Gallery
-              </button>
-              <button onClick={() => scrollToSection('contact')} className="text-white hover:text-[#9EFF00] transition-colors text-left">
-                Contact
-              </button>
-              <a href="tel:+919361932501" className="flex items-center space-x-2 text-[#9EFF00]">
-                <Phone size={18} />
-                <span>+91 93619 32501</span>
-              </a>
-            </nav>
-          </div>
+      {/* Mobile menu overlay */}
+      <AnimatePresence>
+        {open && onHomePage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="fixed inset-0 z-40 md:hidden bg-black"
+          >
+            <div className="flex h-full flex-col justify-center gap-6 px-8">
+              {nav.map((n, i) => (
+                <motion.button
+                  key={n.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.1 + i * 0.06 }}
+                  onClick={() => scrollTo(n.id)}
+                  className="text-left text-white font-black leading-none"
+                  style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '3rem' }}
+                >
+                  {n.label}
+                </motion.button>
+              ))}
+              <div className="pt-6 border-t border-white/10 text-[10px] uppercase tracking-[0.3em] text-white/50" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                +91 93619 32501 · CHENNAI
+              </div>
+            </div>
+          </motion.div>
         )}
-      </div>
-    </header>
+      </AnimatePresence>
+    </>
   );
-};
-
-export default Header;
+}

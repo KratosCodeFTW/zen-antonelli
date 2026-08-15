@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Clock, CreditCard, CheckCircle, AlertCircle, Loader } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { AlertCircle, Loader, CheckCircle, Repeat } from 'lucide-react';
 import { timeSlots, getSlotPrice } from '../mock';
 import { Calendar as CalendarComponent } from './ui/calendar';
 import { format } from 'date-fns';
@@ -8,7 +9,7 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const BookingSystem = () => {
+export default function BookingSystem() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedSlots, setSelectedSlots] = useState([]);
   const [filterCategory, setFilterCategory] = useState('all');
@@ -20,518 +21,644 @@ const BookingSystem = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [confirmedBookingId, setConfirmedBookingId] = useState(null);
+  const [recurring, setRecurring] = useState(false);
+  const [weeks, setWeeks] = useState(4);
+  const [recurringResult, setRecurringResult] = useState(null);
 
   const categories = [
-    { id: 'all', label: 'All (24hrs)', icon: '🕐' },
-    { id: 'morning', label: 'Morning (7am-5pm)', icon: '☀️' },
-    { id: 'night', label: 'Night (5pm-7am)', icon: '🌙' }
+    { id: 'all', label: 'All 24 hrs' },
+    { id: 'morning', label: 'Morning' },
+    { id: 'night', label: 'Night' },
   ];
 
-  // Format date to YYYY-MM-DD for API
-  const formatDateForAPI = (date) => {
-    return format(date, 'yyyy-MM-dd');
-  };
+  const fmtAPI = (d) => format(d, 'yyyy-MM-dd');
 
-  // Fetch availability when date changes
   const fetchAvailability = async (date) => {
     setLoading(true);
     setError(null);
     try {
-      const dateStr = formatDateForAPI(date);
-      const response = await axios.get(`${API}/bookings/availability/${dateStr}`);
-      setUnavailableSlots(response.data.unavailable_slots || []);
-    } catch (err) {
-      console.error('Error fetching availability:', err);
+      const r = await axios.get(`${API}/bookings/availability/${fmtAPI(date)}`);
+      setUnavailableSlots(r.data.unavailable_slots || []);
+    } catch (e) {
       setUnavailableSlots([]);
-      setError('Could not check slot availability. Slots shown may not be accurate — please verify before booking.');
+      setError('Could not check availability — slots may not be accurate.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Fetch availability on date change
   useEffect(() => {
     fetchAvailability(selectedDate);
-    // Clear selected slots when date changes
     setSelectedSlots([]);
   }, [selectedDate]);
 
   const toggleSlot = (slot) => {
-    // Don't allow selecting booked slots
     if (unavailableSlots.includes(slot.id)) return;
-
-    if (selectedSlots.find(s => s.id === slot.id)) {
-      setSelectedSlots(selectedSlots.filter(s => s.id !== slot.id));
-    } else {
-      setSelectedSlots([...selectedSlots, slot]);
-    }
+    setSelectedSlots((prev) =>
+      prev.find((s) => s.id === slot.id) ? prev.filter((s) => s.id !== slot.id) : [...prev, slot]
+    );
   };
 
-  const calculateTotal = () => {
-    return selectedSlots.reduce((sum, slot) => {
-      const price = getSlotPrice(selectedDate, slot.slot);
-      return sum + price;
-    }, 0);
-  };
+  const total = selectedSlots.reduce(
+    (sum, s) => sum + getSlotPrice(selectedDate, s.slot),
+    0
+  );
+  const advance = Math.round(total * 0.3);
+  const dow = selectedDate.getDay();
+  const isWeekend = dow === 0 || dow === 6;
 
-  const calculateAdvance = () => {
-    return Math.round(calculateTotal() * 0.3);
-  };
-
-  const handleBooking = (e) => {
+  const handleProceed = (e) => {
     e.preventDefault();
     setError(null);
-    // Validate form
     if (!bookingDetails.name || !bookingDetails.phone) {
-      setError('Please fill in your name and phone number');
+      setError('Please fill in your name and phone number.');
       return;
     }
     if (selectedSlots.length === 0) {
-      setError('Please select at least one time slot');
+      setError('Please select at least one time slot.');
       return;
     }
-    // Show payment modal
     setShowPayment(true);
   };
 
   const handlePaymentComplete = async () => {
     setSubmitting(true);
     setError(null);
-
     try {
-      // Prepare booking data
-      const bookingData = {
-        customer_name: bookingDetails.name,
-        customer_phone: bookingDetails.phone,
-        booking_date: formatDateForAPI(selectedDate),
-        slots: selectedSlots.map(slot => ({
-          slot_id: slot.id,
-          time: slot.time,
-          type: slot.slot,
-          price: getSlotPrice(selectedDate, slot.slot)
-        })),
-        total_amount: calculateTotal(),
-        advance_paid: calculateAdvance(),
-        special_notes: bookingDetails.notes || ''
-      };
-
-      // Call backend API
-      const response = await axios.post(`${API}/bookings`, bookingData);
-
-      // Store confirmed booking ID
-      setConfirmedBookingId(response.data.booking_id);
-
-      // Show confirmation
-      setShowPayment(false);
-      setShowConfirmation(true);
-
-      // Refresh availability
+      if (recurring && weeks > 1) {
+        const payload = {
+          customer_name: bookingDetails.name,
+          customer_phone: bookingDetails.phone,
+          start_date: fmtAPI(selectedDate),
+          weeks: Math.min(weeks, 4),
+          slot_ids: selectedSlots.map((s) => s.id),
+          slots_meta: selectedSlots.map((s) => ({ slot_id: s.id, time: s.time, type: s.slot })),
+          special_notes: bookingDetails.notes || '',
+        };
+        const r = await axios.post(`${API}/bookings/recurring`, payload);
+        setRecurringResult(r.data);
+        setShowPayment(false);
+        setShowConfirmation(true);
+      } else {
+        const payload = {
+          customer_name: bookingDetails.name,
+          customer_phone: bookingDetails.phone,
+          booking_date: fmtAPI(selectedDate),
+          slots: selectedSlots.map((s) => ({
+            slot_id: s.id,
+            time: s.time,
+            type: s.slot,
+            price: getSlotPrice(selectedDate, s.slot),
+          })),
+          total_amount: total,
+          advance_paid: advance,
+          special_notes: bookingDetails.notes || '',
+        };
+        const r = await axios.post(`${API}/bookings`, payload);
+        setConfirmedBookingId(r.data.booking_id);
+        setShowPayment(false);
+        setShowConfirmation(true);
+      }
       await fetchAvailability(selectedDate);
-
-      // Reset form after delay
       setTimeout(() => {
         setShowConfirmation(false);
         setSelectedSlots([]);
         setBookingDetails({ name: '', phone: '', notes: '' });
         setConfirmedBookingId(null);
-      }, 5000);
+        setRecurringResult(null);
+      }, 6000);
     } catch (err) {
-      console.error('Booking error:', err);
       if (err.response?.status === 409) {
-        setError('One or more slots have been booked by another user. Please refresh and try again.');
+        setError('One or more slots were just booked by someone else. Refreshing...');
       } else {
-        setError(err.response?.data?.detail || 'Failed to create booking. Please try again.');
+        setError(err.response?.data?.detail || 'Booking failed. Please try again.');
       }
-      // Refresh availability to show updated slots
       await fetchAvailability(selectedDate);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const filteredSlots = filterCategory === 'all' 
-    ? timeSlots 
-    : timeSlots.filter(slot => slot.category === filterCategory);
-
-  const dayOfWeek = selectedDate.getDay();
-  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+  const filteredSlots =
+    filterCategory === 'all' ? timeSlots : timeSlots.filter((s) => s.category === filterCategory);
 
   return (
-    <section id="booking" className="py-20 md:py-32 bg-gradient-to-b from-black to-[#0a0a0a] relative">
-      <div className="container mx-auto px-4 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center mb-16">
-          <div className="inline-block px-4 py-2 rounded-full border border-[#9EFF00]/30 bg-[#9EFF00]/10 mb-4">
-            <span className="text-sm font-bold text-[#9EFF00] tracking-widest" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-              INSTANT BOOKING
-            </span>
-          </div>
-          <h2 className="text-4xl md:text-6xl font-black mb-4" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-            BOOK YOUR
-            <span className="block text-[#9EFF00] neon-glow">SLOT NOW</span>
-          </h2>
-          <p className="text-gray-400 text-lg">
-            Select date & time slots - pay online instantly
-          </p>
-        </div>
-
-        {/* Error Alert */}
-        {error && (
-          <div className="max-w-4xl mx-auto mb-6 p-4 bg-red-500/10 border border-red-500 rounded-lg flex items-start space-x-3" data-testid="booking-error">
-            <AlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={20} />
-            <div>
-              <p className="text-red-400 font-semibold">Error</p>
-              <p className="text-red-300 text-sm">{error}</p>
-            </div>
-            <button
-              onClick={() => setError(null)}
-              className="ml-auto text-red-400 hover:text-red-300"
+    <section id="booking" className="relative bg-black py-24 md:py-32 border-t border-white/10">
+      <div className="mx-auto max-w-[1400px] px-6 md:px-12 lg:px-16">
+        {/* Head */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 0.8 }}
+          className="flex items-end justify-between border-b border-white/10 pb-8"
+        >
+          <div>
+            <div
+              className="text-[10px] uppercase tracking-[0.4em] text-white/40"
+              style={{ fontFamily: 'Orbitron, sans-serif' }}
             >
+              § Book in
+            </div>
+            <h2
+              className="mt-4 font-black leading-[0.95] tracking-tight text-white"
+              style={{ fontFamily: 'Orbitron, sans-serif', fontSize: 'clamp(2rem, 5vw, 5rem)' }}
+            >
+              Pick a night.
+              <br />
+              <span className="text-[#9EFF00]">Own the pitch.</span>
+            </h2>
+          </div>
+          <div className="hidden md:block text-right text-xs text-white/40" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+            03 / STEPS
+          </div>
+        </motion.div>
+
+        {/* Error banner */}
+        {error && (
+          <div
+            data-testid="booking-error"
+            className="mt-6 flex items-start justify-between gap-3 border border-red-500/50 bg-red-500/5 p-4"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle size={18} className="text-red-400 mt-0.5" />
+              <p className="text-sm text-red-300">{error}</p>
+            </div>
+            <button onClick={() => setError(null)} className="text-red-400 hover:text-red-300 text-sm">
               ✕
             </button>
           </div>
         )}
 
-        <div className="grid lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
-          {/* Left Column - Selection */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Step 1: Date Selection */}
-            <div className="feature-card">
-              <div className="flex items-center space-x-2 mb-6">
-                <div className="w-8 h-8 rounded-full bg-[#9EFF00] flex items-center justify-center text-black font-bold">
-                  1
-                </div>
-                <h3 className="text-xl font-bold" style={{ fontFamily: 'Orbitron, sans-serif' }}>Select Date</h3>
-              </div>
-
-              <div className="max-w-md">
-                <div className="bg-black/50 p-4 rounded-lg border border-[#9EFF00]/20">
+        <div className="mt-14 grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
+          {/* LEFT: steps */}
+          <div className="lg:col-span-8 space-y-16">
+            {/* Step 1 — Date */}
+            <div>
+              <StepHeader n="01" title="When?" />
+              <div className="grid grid-cols-1 gap-8 md:grid-cols-[auto_1fr]">
+                <div className="bg-white/[0.02] border border-white/10 p-3">
                   <CalendarComponent
                     mode="single"
                     selected={selectedDate}
-                    onSelect={(date) => date && setSelectedDate(date)}
-                    className="rounded-md"
-                    disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                    onSelect={(d) => d && setSelectedDate(d)}
+                    disabled={(d) => d < new Date(new Date().setHours(0, 0, 0, 0))}
                     data-testid="booking-calendar"
                   />
                 </div>
-                <div className="mt-4 p-4 bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-lg">
-                  <div className="text-sm font-semibold text-white mb-2">Pricing for {format(selectedDate, 'EEEE, MMM dd')}:</div>
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                      <div className="text-gray-400">Morning (7am-5pm)</div>
-                      <div className="text-[#9EFF00] text-xl font-bold">₹{isWeekend ? '800' : '700'}/hr</div>
+                <div className="flex flex-col justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[0.3em] text-white/40" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                      Selected · {format(selectedDate, 'EEEE, dd MMM yyyy')}
                     </div>
-                    <div>
-                      <div className="text-gray-400">Night (5pm-7am)</div>
-                      <div className="text-[#9EFF00] text-xl font-bold">₹{isWeekend ? '1000' : '900'}/hr</div>
+                    <div className="mt-6 grid grid-cols-2 gap-6">
+                      <PriceCard
+                        label={`Morning · ${isWeekend ? 'Weekend' : 'Weekday'}`}
+                        hours="07:00 → 17:00"
+                        price={isWeekend ? 800 : 700}
+                      />
+                      <PriceCard
+                        label={`Night · ${isWeekend ? 'Weekend' : 'Weekday'}`}
+                        hours="17:00 → 07:00"
+                        price={isWeekend ? 1000 : 900}
+                      />
                     </div>
                   </div>
-                  <div className="mt-2 text-xs text-gray-500">
-                    {isWeekend ? '📅 Weekend pricing' : '📅 Weekday pricing'}
+
+                  {/* Recurring toggle */}
+                  <div className="mt-8 border-t border-white/10 pt-6">
+                    <label className="flex items-start gap-3 cursor-pointer group">
+                      <input
+                        type="checkbox"
+                        checked={recurring}
+                        onChange={(e) => setRecurring(e.target.checked)}
+                        data-testid="recurring-toggle"
+                        className="mt-1 h-4 w-4 accent-[#9EFF00]"
+                      />
+                      <div>
+                        <div className="flex items-center gap-2 text-white text-sm font-bold" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                          <Repeat size={14} className="text-[#9EFF00]" />
+                          Repeat weekly
+                        </div>
+                        <p className="mt-1 text-xs text-white/50 leading-relaxed max-w-xs">
+                          For teams that book every week. Locks the same day/time for up to 4 weeks. Skips clashes automatically.
+                        </p>
+                      </div>
+                    </label>
+                    <AnimatePresence>
+                      {recurring && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="mt-4 flex items-center gap-2 pl-7"
+                        >
+                          {[1, 2, 3, 4].map((n) => (
+                            <button
+                              key={n}
+                              onClick={() => setWeeks(n)}
+                              data-testid={`weeks-${n}`}
+                              className={`h-9 w-9 border text-xs font-bold transition-all ${
+                                weeks === n
+                                  ? 'bg-[#9EFF00] border-[#9EFF00] text-black'
+                                  : 'border-white/20 text-white hover:border-[#9EFF00]'
+                              }`}
+                              style={{ fontFamily: 'Orbitron, sans-serif' }}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                          <span className="text-xs text-white/50 ml-2">{weeks} week{weeks > 1 ? 's' : ''}</span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Step 2: Time Slots */}
-            <div className="feature-card">
-              <div className="flex items-center space-x-2 mb-6">
-                <div className="w-8 h-8 rounded-full bg-[#9EFF00] flex items-center justify-center text-black font-bold">
-                  2
-                </div>
-                <h3 className="text-xl font-bold" style={{ fontFamily: 'Orbitron, sans-serif' }}>Select Time Slots</h3>
-                {loading && (
-                  <Loader className="animate-spin text-[#9EFF00] ml-2" size={20} />
-                )}
-              </div>
+            {/* Step 2 — Slots */}
+            <div>
+              <StepHeader n="02" title="What time?">
+                {loading && <Loader size={16} className="text-[#9EFF00] animate-spin" />}
+              </StepHeader>
 
-              {/* Legend */}
-              <div className="flex flex-wrap gap-4 mb-4 text-xs">
-                <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 rounded border border-[#9EFF00]/30 bg-black/50"></div>
-                  <span className="text-gray-400">Available</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 rounded bg-[#9EFF00]"></div>
-                  <span className="text-gray-400">Selected</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 rounded bg-red-500/20 border border-red-500/30"></div>
-                  <span className="text-gray-400">Booked</span>
-                </div>
-              </div>
-
-              {/* Category Filter */}
-              <div className="flex flex-wrap gap-2 mb-6">
-                {categories.map((cat) => (
+              {/* Filter */}
+              <div className="mb-6 flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.25em]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                {categories.map((c) => (
                   <button
-                    key={cat.id}
-                    onClick={() => setFilterCategory(cat.id)}
-                    data-testid={`filter-${cat.id}`}
-                    className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${
-                      filterCategory === cat.id
-                        ? 'bg-[#9EFF00] text-black'
-                        : 'bg-black/50 text-white border border-[#9EFF00]/20 hover:border-[#9EFF00]'
+                    key={c.id}
+                    onClick={() => setFilterCategory(c.id)}
+                    data-testid={`filter-${c.id}`}
+                    className={`px-4 py-2 border transition-all ${
+                      filterCategory === c.id
+                        ? 'border-[#9EFF00] text-[#9EFF00]'
+                        : 'border-white/15 text-white/60 hover:border-white/40 hover:text-white'
                     }`}
                   >
-                    {cat.icon} {cat.label}
+                    {c.label}
                   </button>
                 ))}
+                <div className="ml-auto flex items-center gap-4 normal-case tracking-normal text-white/50 text-[11px]">
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 bg-white/40" /> free</span>
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 bg-[#9EFF00]" /> selected</span>
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 bg-red-500/60" /> booked</span>
+                </div>
               </div>
 
-              {/* Time Slots Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-h-96 overflow-y-auto pr-2" data-testid="slots-grid">
-                {filteredSlots.map((slot) => {
-                  const isSelected = selectedSlots.find(s => s.id === slot.id);
+              {/* Slots grid */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4" data-testid="slots-grid">
+                {filteredSlots.map((slot, i) => {
+                  const isSel = !!selectedSlots.find((s) => s.id === slot.id);
                   const isBooked = unavailableSlots.includes(slot.id);
                   const price = getSlotPrice(selectedDate, slot.slot);
-
                   return (
-                    <button
+                    <motion.button
                       key={slot.id}
-                      onClick={() => !isBooked && toggleSlot(slot)}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.4, delay: (i % 12) * 0.02 }}
+                      onClick={() => toggleSlot(slot)}
                       disabled={isBooked}
                       data-testid={`slot-${slot.id}`}
-                      className={`p-3 rounded-lg border-2 transition-all text-left ${
+                      className={`group relative p-3 text-left border transition-all ${
                         isBooked
-                          ? 'slot-button booked'
-                          : isSelected
-                          ? 'slot-button selected'
-                          : 'slot-button'
+                          ? 'border-red-500/25 bg-red-500/[0.04] cursor-not-allowed opacity-50'
+                          : isSel
+                          ? 'border-[#9EFF00] bg-[#9EFF00] text-black'
+                          : 'border-white/10 bg-white/[0.02] hover:border-[#9EFF00]/60'
                       }`}
                     >
-                      <div className="text-sm font-bold">{slot.time}</div>
-                      <div className="text-xs mt-1">
+                      <div className={`text-[10px] tracking-[0.2em] ${isSel ? 'text-black/60' : 'text-white/40'}`} style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                        {String(slot.id).padStart(2, '0')}
+                      </div>
+                      <div className={`mt-1 text-sm font-bold ${isSel ? 'text-black' : 'text-white'}`}>
+                        {slot.time.split(' - ')[0]}
+                      </div>
+                      <div className={`text-xs ${isSel ? 'text-black/70' : isBooked ? 'text-red-400' : 'text-white/40'}`}>
                         {isBooked ? 'Booked' : `₹${price}`}
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Step 3: Your Details */}
-            <div className="feature-card">
-              <div className="flex items-center space-x-2 mb-6">
-                <div className="w-8 h-8 rounded-full bg-[#9EFF00] flex items-center justify-center text-black font-bold">
-                  3
-                </div>
-                <h3 className="text-xl font-bold" style={{ fontFamily: 'Orbitron, sans-serif' }}>Your Details</h3>
-              </div>
-
-              <form onSubmit={handleBooking} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-2">Full Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={bookingDetails.name}
-                    onChange={(e) => setBookingDetails({ ...bookingDetails, name: e.target.value })}
-                    className="w-full px-4 py-3 bg-black/50 border border-[#9EFF00]/20 rounded-lg text-white focus:border-[#9EFF00] focus:outline-none"
-                    placeholder="Enter your full name"
-                    data-testid="input-name"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-2">Phone *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={bookingDetails.phone}
-                    onChange={(e) => setBookingDetails({ ...bookingDetails, phone: e.target.value })}
-                    className="w-full px-4 py-3 bg-black/50 border border-[#9EFF00]/20 rounded-lg text-white focus:border-[#9EFF00] focus:outline-none"
-                    placeholder="+91 98765 43210"
-                    data-testid="input-phone"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-2">Special Notes (optional)</label>
-                  <textarea
-                    value={bookingDetails.notes}
-                    onChange={(e) => setBookingDetails({ ...bookingDetails, notes: e.target.value })}
-                    className="w-full px-4 py-3 bg-black/50 border border-[#9EFF00]/20 rounded-lg text-white focus:border-[#9EFF00] focus:outline-none"
-                    rows="3"
-                    placeholder="Any special requirements?"
-                    data-testid="input-notes"
-                  />
-                </div>
+            {/* Step 3 — Details */}
+            <div>
+              <StepHeader n="03" title="You are…" />
+              <form onSubmit={handleProceed} className="space-y-6">
+                <FieldInput
+                  label="Name"
+                  value={bookingDetails.name}
+                  onChange={(v) => setBookingDetails({ ...bookingDetails, name: v })}
+                  placeholder="Your full name"
+                  testId="input-name"
+                  required
+                />
+                <FieldInput
+                  label="Phone"
+                  value={bookingDetails.phone}
+                  onChange={(v) => setBookingDetails({ ...bookingDetails, phone: v })}
+                  placeholder="+91 98765 43210"
+                  testId="input-phone"
+                  required
+                />
+                <FieldInput
+                  label="Notes"
+                  value={bookingDetails.notes}
+                  onChange={(v) => setBookingDetails({ ...bookingDetails, notes: v })}
+                  placeholder="Anything we should know? (optional)"
+                  testId="input-notes"
+                  textarea
+                />
               </form>
             </div>
           </div>
 
-          {/* Right Column - Summary */}
-          <div>
-            <div className="feature-card sticky top-24">
-              <h3 className="text-xl font-bold mb-6" style={{ fontFamily: 'Orbitron, sans-serif' }}>Booking Summary</h3>
-
-              <div className="space-y-4 mb-6">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-400">Date</span>
-                  <span className="font-semibold">{format(selectedDate, 'EEE, dd MMM, yyyy')}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-400">Day Type</span>
-                  <span className="font-semibold text-[#9EFF00]">{isWeekend ? 'Weekend' : 'Weekday'}</span>
-                </div>
+          {/* RIGHT: sticky summary */}
+          <aside className="lg:col-span-4">
+            <div className="sticky top-28 border border-white/10 bg-white/[0.02] p-8">
+              <div className="text-[10px] uppercase tracking-[0.4em] text-white/40 mb-6" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                § Your booking
               </div>
 
-              <div className="border-t border-[#9EFF00]/20 pt-4 mb-6">
-                <div className="text-sm text-gray-400 mb-2">Selected Slots:</div>
+              <div className="space-y-4 mb-6 text-sm">
+                <SummaryRow k="Date" v={format(selectedDate, 'EEE, dd MMM yyyy')} />
+                <SummaryRow k="Day" v={isWeekend ? 'Weekend' : 'Weekday'} />
+                <SummaryRow k="Repeats" v={recurring ? `${weeks} weeks` : 'One-time'} />
+              </div>
+
+              <div className="border-t border-white/10 py-6">
+                <div className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-3" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                  Slots ({selectedSlots.length})
+                </div>
                 {selectedSlots.length === 0 ? (
-                  <p className="text-sm text-gray-500 italic">No slots selected yet</p>
+                  <p className="text-sm text-white/40 italic">None selected yet.</p>
                 ) : (
-                  <div className="space-y-2">
-                    {selectedSlots.map((slot) => {
-                      const price = getSlotPrice(selectedDate, slot.slot);
-                      return (
-                        <div key={slot.id} className="flex justify-between text-sm">
-                          <span>{slot.time}</span>
-                          <span className="text-[#9EFF00]">₹{price}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <ul className="space-y-1.5 max-h-40 overflow-y-auto text-sm">
+                    {selectedSlots.map((s) => (
+                      <li key={s.id} className="flex justify-between text-white/70">
+                        <span>{s.time}</span>
+                        <span className="text-[#9EFF00]">₹{getSlotPrice(selectedDate, s.slot)}</span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
 
-              <div className="border-t border-[#9EFF00]/20 pt-4 mb-6 space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Total</span>
-                  <span className="text-2xl font-black text-[#9EFF00]" style={{ fontFamily: 'Orbitron, sans-serif' }} data-testid="total-amount">
-                    ₹{calculateTotal()}
+              <div className="border-t border-white/10 pt-6">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs uppercase tracking-[0.3em] text-white/40" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                    {recurring ? `Per-week total` : 'Total'}
+                  </span>
+                  <span data-testid="total-amount" className="text-3xl font-black text-white" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                    ₹{total}
                   </span>
                 </div>
-                <div className="bg-[#9EFF00]/10 p-3 rounded-lg">
-                  <label className="flex items-center space-x-2 text-sm">
-                    <input type="checkbox" defaultChecked className="rounded" />
-                    <span>Pay advance only (30%)</span>
-                  </label>
-                  <div className="mt-2 text-sm">
-                    <div className="flex justify-between font-semibold">
-                      <span>Amount to pay</span>
-                      <span className="text-[#9EFF00]" data-testid="advance-amount">₹{calculateAdvance()}</span>
-                    </div>
-                    <div className="text-xs text-gray-400 mt-1">
-                      Remaining ₹{calculateTotal() - calculateAdvance()} due at venue
-                    </div>
+                <div className="mt-4 border border-[#9EFF00]/40 bg-[#9EFF00]/5 p-4">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-white/70">Pay now (30%)</span>
+                    <span data-testid="advance-amount" className="font-bold text-[#9EFF00]">₹{advance}</span>
+                  </div>
+                  <div className="mt-1 text-xs text-white/40">
+                    Balance ₹{total - advance} at the venue.
                   </div>
                 </div>
+
+                <button
+                  onClick={handleProceed}
+                  disabled={selectedSlots.length === 0 || !bookingDetails.name || !bookingDetails.phone}
+                  data-testid="proceed-to-pay-btn"
+                  className="mt-6 w-full rounded-full bg-[#9EFF00] px-6 py-4 text-black font-bold uppercase tracking-[0.2em] text-xs hover:scale-[1.02] transition-transform disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  style={{ fontFamily: 'Orbitron, sans-serif' }}
+                >
+                  {selectedSlots.length === 0 ? 'Pick slots to continue' : `Proceed to pay →`}
+                </button>
+                <p className="mt-4 text-center text-[10px] uppercase tracking-[0.3em] text-white/40" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                  Secured · UPI · WhatsApp receipt
+                </p>
               </div>
-
-              <button
-                onClick={handleBooking}
-                disabled={selectedSlots.length === 0 || !bookingDetails.name || !bookingDetails.phone}
-                className="w-full neon-button py-4 disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid="proceed-to-pay-btn"
-              >
-                <CreditCard size={20} className="inline mr-2" />
-                {selectedSlots.length === 0 ? 'Select Slots' : 'Proceed to Pay'}
-              </button>
-
-              <p className="text-xs text-center text-gray-400 mt-4">
-                🔒 Secured payment • Instant WhatsApp confirmation
-              </p>
             </div>
-          </div>
+          </aside>
         </div>
       </div>
 
-      {/* Payment Modal */}
-      {showPayment && (
-        <div className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-[#0a0a0a] border-2 border-[#9EFF00] rounded-2xl p-8 max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <h3 className="text-2xl font-black mb-4 text-center" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-              COMPLETE PAYMENT
-            </h3>
-            
-            <div className="bg-white p-4 rounded-lg mb-4">
-              <img 
-                src="https://customer-assets.emergentagent.com/job_zen-antonelli-5/artifacts/jk0hfah0_WhatsApp%20Image%202026-07-11%20at%2012.10.11%20PM.jpeg"
-                alt="Payment QR Code"
-                className="w-full h-auto"
-              />
-            </div>
-
-            <div className="text-center mb-4">
-              <p className="text-gray-400 text-sm mb-2">Scan QR code with any UPI app</p>
-              <p className="text-[#9EFF00] font-bold text-lg">UPI ID: bharathuvaraj85@okicici</p>
-            </div>
-
-            <div className="bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-lg p-4 mb-4">
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-400">Amount to Pay (30% advance)</span>
-                <span className="text-[#9EFF00] text-xl font-bold">₹{calculateAdvance()}</span>
+      {/* Payment modal */}
+      <AnimatePresence>
+        {showPayment && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 backdrop-blur-md p-4"
+          >
+            <motion.div
+              initial={{ y: 30, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 20, opacity: 0 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-md max-h-[92vh] overflow-y-auto border border-[#9EFF00]/40 bg-black p-8"
+            >
+              <div className="text-[10px] uppercase tracking-[0.4em] text-[#9EFF00] mb-2" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                § Pay to confirm
               </div>
-              <div className="text-xs text-gray-500">
-                Remaining ₹{calculateTotal() - calculateAdvance()} due at venue
-              </div>
-            </div>
+              <h3 className="text-2xl font-black text-white mb-6" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                Scan · Pay · Play
+              </h3>
 
-            {error && (
-              <div className="mb-4 p-3 bg-red-500/10 border border-red-500 rounded-lg">
-                <p className="text-red-400 text-sm">{error}</p>
+              <div className="bg-white p-4 mb-4">
+                <img
+                  src="https://customer-assets.emergentagent.com/job_zen-antonelli-5/artifacts/jk0hfah0_WhatsApp%20Image%202026-07-11%20at%2012.10.11%20PM.jpeg"
+                  alt="UPI QR"
+                  className="w-full h-auto"
+                />
               </div>
-            )}
 
-            <div className="space-y-3">
+              <p className="text-center text-xs text-white/50 mb-1">Scan with any UPI app</p>
+              <p className="text-center text-[#9EFF00] font-bold text-sm mb-6" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                bharathuvaraj85@okicici
+              </p>
+
+              <div className="border border-[#9EFF00]/40 bg-[#9EFF00]/5 p-4 mb-4">
+                <div className="flex justify-between text-sm">
+                  <span className="text-white/70">
+                    {recurring ? `Advance × ${weeks} weeks` : '30% advance'}
+                  </span>
+                  <span className="font-bold text-[#9EFF00]">
+                    ₹{recurring ? advance * weeks : advance}
+                  </span>
+                </div>
+                <div className="mt-1 text-xs text-white/50">
+                  Balance ₹{recurring ? (total - advance) * weeks : total - advance} at venue
+                </div>
+              </div>
+
+              {error && (
+                <div className="mb-4 border border-red-500/50 bg-red-500/5 p-3 text-sm text-red-400">
+                  {error}
+                </div>
+              )}
+
               <button
                 onClick={handlePaymentComplete}
                 disabled={submitting}
-                className="w-full neon-button py-3 disabled:opacity-50"
                 data-testid="confirm-payment-btn"
+                className="w-full rounded-full bg-[#9EFF00] px-6 py-4 text-black font-bold uppercase tracking-[0.15em] text-xs hover:scale-[1.02] transition-transform disabled:opacity-50"
+                style={{ fontFamily: 'Orbitron, sans-serif' }}
               >
                 {submitting ? (
-                  <><Loader className="animate-spin inline mr-2" size={16} /> Processing...</>
+                  <><Loader size={14} className="inline mr-2 animate-spin" />Confirming…</>
                 ) : (
-                  "I've Completed Payment"
+                  "I've paid → Confirm"
                 )}
               </button>
               <button
                 onClick={() => setShowPayment(false)}
                 disabled={submitting}
-                className="w-full py-3 bg-white/5 border border-white/20 text-white rounded-lg hover:bg-white/10 transition-all font-semibold disabled:opacity-50"
+                className="mt-3 w-full rounded-full border border-white/20 px-6 py-3 text-white text-xs uppercase tracking-[0.2em] hover:border-white/40 transition-colors disabled:opacity-50"
+                style={{ fontFamily: 'Orbitron, sans-serif' }}
               >
                 Cancel
               </button>
-            </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-            <p className="text-xs text-center text-gray-500 mt-4">
-              After payment, click "I've Completed Payment" to confirm your booking
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Confirmation Modal */}
-      {showConfirmation && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-[#0a0a0a] border-2 border-[#9EFF00] rounded-2xl p-8 max-w-md w-full text-center">
-            <CheckCircle size={64} className="text-[#9EFF00] mx-auto mb-4" />
-            <h3 className="text-2xl font-black mb-2" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-              BOOKING CONFIRMED!
-            </h3>
-            {confirmedBookingId && (
-              <div className="bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-lg p-3 mb-4">
-                <p className="text-xs text-gray-400 mb-1">Booking ID</p>
-                <p className="text-[#9EFF00] font-mono font-bold">{confirmedBookingId}</p>
-              </div>
-            )}
-            <p className="text-gray-400 mb-6">
-              📲 WhatsApp confirmation sent to {bookingDetails.phone}
-            </p>
-            <button
-              onClick={() => setShowConfirmation(false)}
-              className="neon-button"
-              data-testid="close-confirmation-btn"
+      {/* Confirmation */}
+      <AnimatePresence>
+        {showConfirmation && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 backdrop-blur-md p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="w-full max-w-md border border-[#9EFF00]/40 bg-black p-8 text-center max-h-[92vh] overflow-y-auto"
             >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
+              <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#9EFF00]">
+                <CheckCircle size={32} className="text-[#9EFF00]" />
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                {recurringResult
+                  ? `${recurringResult.confirmed} of ${recurringResult.total_weeks} weeks booked`
+                  : 'Booked. See you on the pitch.'}
+              </h3>
+
+              {confirmedBookingId && (
+                <div className="mt-4 border border-[#9EFF00]/40 bg-[#9EFF00]/5 py-3 px-4">
+                  <div className="text-[10px] uppercase tracking-[0.3em] text-white/50">Booking ID</div>
+                  <div className="mt-1 font-mono text-sm text-[#9EFF00]">{confirmedBookingId}</div>
+                </div>
+              )}
+
+              {recurringResult && (
+                <ul className="mt-4 text-left text-xs space-y-1 max-h-40 overflow-y-auto">
+                  {recurringResult.results.map((r) => (
+                    <li key={r.week} className="flex justify-between border-b border-white/5 py-1.5 text-white/70">
+                      <span>Week {r.week} · {r.date}</span>
+                      <span className={r.status === 'confirmed' ? 'text-[#9EFF00]' : 'text-yellow-400'}>
+                        {r.status === 'confirmed' ? '✓ ' + r.booking_id?.slice(-6) : '⚠ skipped'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <p className="mt-6 text-sm text-white/60">
+                📲 Confirmation sent to {bookingDetails.phone}
+              </p>
+              <button
+                onClick={() => setShowConfirmation(false)}
+                data-testid="close-confirmation-btn"
+                className="mt-6 rounded-full bg-[#9EFF00] px-8 py-3 text-black font-bold uppercase tracking-[0.15em] text-xs"
+                style={{ fontFamily: 'Orbitron, sans-serif' }}
+              >
+                Done
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
-};
+}
 
-export default BookingSystem;
+/* ---------- helpers ---------- */
+
+function StepHeader({ n, title, children }) {
+  return (
+    <div className="mb-8 flex items-center gap-4 border-b border-white/10 pb-4">
+      <span className="text-[#9EFF00] text-xs tracking-[0.35em]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+        {n}
+      </span>
+      <h3
+        className="font-black text-white leading-none"
+        style={{ fontFamily: 'Orbitron, sans-serif', fontSize: 'clamp(1.4rem, 3vw, 2.5rem)' }}
+      >
+        {title}
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+function PriceCard({ label, hours, price }) {
+  return (
+    <div className="border border-white/10 p-4">
+      <div className="text-[10px] uppercase tracking-[0.25em] text-white/40" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+        {label}
+      </div>
+      <div className="mt-2 text-xs text-white/60">{hours}</div>
+      <div className="mt-3 text-2xl font-black text-[#9EFF00]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+        ₹{price}
+        <span className="text-xs text-white/40 ml-1">/hr</span>
+      </div>
+    </div>
+  );
+}
+
+function FieldInput({ label, value, onChange, placeholder, testId, required, textarea }) {
+  const cls =
+    'w-full bg-transparent border-0 border-b border-white/20 rounded-none px-0 py-4 text-white text-lg placeholder:text-white/30 focus:outline-none focus:border-[#9EFF00] transition-colors';
+  return (
+    <div>
+      <div className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-1" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+        {label}
+      </div>
+      {textarea ? (
+        <textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          data-testid={testId}
+          className={`${cls} resize-none`}
+          rows="3"
+        />
+      ) : (
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          data-testid={testId}
+          className={cls}
+          required={required}
+        />
+      )}
+    </div>
+  );
+}
+
+function SummaryRow({ k, v }) {
+  return (
+    <div className="flex justify-between text-sm">
+      <span className="text-white/50">{k}</span>
+      <span className="text-white font-medium">{v}</span>
+    </div>
+  );
+}

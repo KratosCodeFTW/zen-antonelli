@@ -9,7 +9,7 @@ import sys
 
 # Add routes directory to path
 sys.path.append('/app/backend')
-from routes import bookings, contact, blocked_slots
+from routes import bookings, contact, blocked_slots, auth, admin
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -34,6 +34,8 @@ async def root():
 api_router.include_router(bookings.router)
 api_router.include_router(contact.router)
 api_router.include_router(blocked_slots.router)
+api_router.include_router(auth.router)
+api_router.include_router(admin.router)
 
 # Include the router in the main app
 app.include_router(api_router)

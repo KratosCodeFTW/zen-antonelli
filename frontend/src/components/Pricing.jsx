@@ -1,181 +1,115 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { motion } from 'framer-motion';
 
-const Pricing = () => {
-  const pricingPlans = [
-    {
-      name: 'Weekday Morning',
-      time: '7:00 AM - 5:00 PM',
-      days: 'Monday - Friday',
-      price: 700,
-      badge: 'BEST VALUE',
-      features: [
-        'Full 10-hour access',
-        'All facilities available',
-        'Professional floodlights',
-        'Changing rooms & showers',
-        'Free parking',
-        'CCTV security'
-      ]
-    },
-    {
-      name: 'Weekday Night',
-      time: '5:00 PM - 7:00 AM',
-      days: 'Monday - Friday',
-      price: 900,
-      badge: 'POPULAR',
-      popular: true,
-      features: [
-        'Full 14-hour access',
-        'All facilities available',
-        'Professional floodlights',
-        'Changing rooms & showers',
-        'Free parking',
-        'CCTV security'
-      ]
-    },
-    {
-      name: 'Weekend Morning',
-      time: '7:00 AM - 5:00 PM',
-      days: 'Saturday - Sunday',
-      price: 800,
-      features: [
-        'Full 10-hour access',
-        'All facilities available',
-        'Professional floodlights',
-        'Changing rooms & showers',
-        'Free parking',
-        'CCTV security'
-      ]
-    },
-    {
-      name: 'Weekend Night',
-      time: '5:00 PM - 7:00 AM',
-      days: 'Saturday - Sunday',
-      price: 1000,
-      badge: 'PRIME TIME',
-      features: [
-        'Full 14-hour access',
-        'All facilities available',
-        'Professional floodlights',
-        'Changing rooms & showers',
-        'Free parking',
-        'CCTV security'
-      ]
-    }
-  ];
+const rows = [
+  { label: 'Weekday Morning', hours: 'Mon–Fri · 07:00 → 17:00', price: 700, tag: 'BEST VALUE' },
+  { label: 'Weekday Night', hours: 'Mon–Fri · 17:00 → 07:00', price: 900, tag: 'POPULAR' },
+  { label: 'Weekend Morning', hours: 'Sat–Sun · 07:00 → 17:00', price: 800 },
+  { label: 'Weekend Night', hours: 'Sat–Sun · 17:00 → 07:00', price: 1000, tag: 'PRIME TIME' },
+];
 
+export default function Pricing() {
   return (
-    <section id="pricing" className="py-20 md:py-32 bg-black relative overflow-hidden">
-      {/* Background decoration */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-[#9EFF00]/10 rounded-full blur-3xl"></div>
-      <div className="absolute bottom-0 left-0 w-96 h-96 bg-[#9EFF00]/10 rounded-full blur-3xl"></div>
-
-      <div className="container mx-auto px-4 lg:px-8 relative z-10">
-        {/* Section Header */}
-        <div className="text-center mb-16">
-          <div className="inline-block px-4 py-2 rounded-full border border-[#9EFF00]/30 bg-[#9EFF00]/10 mb-4">
-            <span className="text-sm font-bold text-[#9EFF00] tracking-widest" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-              TRANSPARENT PRICING
-            </span>
-          </div>
-          <h2 className="text-4xl md:text-6xl font-black mb-4" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-            SIMPLE &
-            <span className="block text-[#9EFF00] neon-glow">AFFORDABLE</span>
-          </h2>
-          <p className="text-gray-400 text-lg">
-            No hidden charges. Pay per hour for unlimited access.
-          </p>
-        </div>
-
-        {/* Pricing Cards */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 mb-12 max-w-7xl mx-auto">
-          {pricingPlans.map((plan, index) => (
-            <div
-              key={index}
-              className={`pricing-card ${
-                plan.popular ? 'lg:scale-105 border-[#9EFF00]' : ''
-              }`}
-              style={{ animationDelay: `${index * 0.1}s` }}
+    <section id="pricing" className="relative bg-black py-24 md:py-32">
+      <div className="mx-auto max-w-[1400px] px-6 md:px-12 lg:px-16">
+        {/* Head */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 0.8 }}
+          className="flex items-end justify-between border-b border-white/10 pb-8"
+        >
+          <div>
+            <div className="text-[10px] uppercase tracking-[0.4em] text-white/40" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+              § Rates
+            </div>
+            <h2
+              className="mt-4 font-black leading-[0.95] tracking-tight text-white"
+              style={{ fontFamily: 'Orbitron, sans-serif', fontSize: 'clamp(2rem, 5vw, 5rem)' }}
             >
-              {/* Badge */}
-              {plan.badge && (
-                <div className="absolute top-4 right-4">
-                  <span className="px-3 py-1 bg-[#9EFF00] text-black text-xs font-bold rounded-full" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                    {plan.badge}
-                  </span>
-                </div>
-              )}
+              One flat rate.
+              <br />
+              <span className="text-[#9EFF00]">Everything in.</span>
+            </h2>
+          </div>
+          <div className="hidden md:block text-right text-xs text-white/40" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+            04 / SLOTS
+          </div>
+        </motion.div>
 
-              <h3 className="text-2xl font-black mb-2" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                {plan.name}
-              </h3>
-              <div className="text-gray-400 mb-2">{plan.days}</div>
-              <div className="text-sm text-gray-500 mb-6">{plan.time}</div>
-
-              {/* Pricing */}
-              <div className="mb-6 pb-6 border-b border-[#9EFF00]/20">
-                <div className="flex items-baseline justify-center">
-                  <span className="text-5xl font-black text-[#9EFF00]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                    ₹{plan.price}
-                  </span>
-                  <span className="text-gray-400 ml-2">/hour</span>
-                </div>
-              </div>
-
-              {/* Features */}
-              <ul className="space-y-3 mb-6">
-                {plan.features.map((feature, idx) => (
-                  <li key={idx} className="flex items-center space-x-2 text-sm text-gray-300">
-                    <Check size={16} className="text-[#9EFF00] flex-shrink-0" />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {/* CTA Button */}
-              <button
-                onClick={() => document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' })}
-                className={`w-full py-3 rounded-lg font-bold transition-all relative z-10 ${
-                  plan.popular
-                    ? 'neon-button'
-                    : 'bg-white/5 border border-[#9EFF00]/30 text-white hover:bg-[#9EFF00] hover:text-black'
-                }`}
+        {/* Rows */}
+        <ul className="mt-4 divide-y divide-white/10 border-b border-white/10">
+          {rows.map((r, i) => (
+            <motion.li
+              key={r.label}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.4 }}
+              transition={{ duration: 0.7, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
+              className="group relative grid grid-cols-[auto_1fr_auto] items-center gap-6 py-8 md:py-12 cursor-pointer"
+              onClick={() =>
+                document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' })
+              }
+            >
+              <div
+                className="text-xs md:text-sm text-white/40 tabular-nums"
                 style={{ fontFamily: 'Orbitron, sans-serif' }}
               >
-                Book Now
-              </button>
-            </div>
-          ))}
-        </div>
+                0{i + 1}
+              </div>
 
-        {/* Pricing Info */}
-        <div className="max-w-4xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-6">
-            <div className="bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-2xl p-6">
-              <h4 className="text-lg font-bold text-[#9EFF00] mb-3" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                🏟️ All Facilities Included
-              </h4>
-              <p className="text-gray-300 text-sm leading-relaxed">
-                Every booking includes access to our premium football turfs (5v5 & 7v7) and cricket practice nets. 
-                No additional charges for facility switching during your booked time.
-              </p>
-            </div>
-            
-            <div className="bg-[#9EFF00]/10 border border-[#9EFF00]/30 rounded-2xl p-6">
-              <h4 className="text-lg font-bold text-[#9EFF00] mb-3" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                💳 Flexible Payment
-              </h4>
-              <p className="text-gray-300 text-sm leading-relaxed">
-                Pay just 30% advance to secure your slot. Remaining amount due at venue. 
-                Instant WhatsApp confirmation upon booking.
-              </p>
-            </div>
-          </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span
+                    className="font-black text-white leading-none"
+                    style={{
+                      fontFamily: 'Orbitron, sans-serif',
+                      fontSize: 'clamp(1.6rem, 3.5vw, 3.4rem)',
+                    }}
+                  >
+                    {r.label}
+                  </span>
+                  {r.tag && (
+                    <span
+                      className="rounded-full border border-[#9EFF00] px-2 py-1 text-[9px] tracking-[0.25em] text-[#9EFF00]"
+                      style={{ fontFamily: 'Orbitron, sans-serif' }}
+                    >
+                      {r.tag}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 text-xs md:text-sm text-white/50 tracking-wide">{r.hours}</div>
+              </div>
+
+              <div className="text-right">
+                <div
+                  className="font-black leading-none text-white group-hover:text-[#9EFF00] transition-colors"
+                  style={{
+                    fontFamily: 'Orbitron, sans-serif',
+                    fontSize: 'clamp(1.6rem, 3.5vw, 3.4rem)',
+                  }}
+                >
+                  ₹{r.price}
+                </div>
+                <div className="text-[10px] uppercase tracking-[0.3em] text-white/40 mt-1">per hour</div>
+              </div>
+
+              {/* hover accent line */}
+              <span className="pointer-events-none absolute left-0 right-0 -bottom-px h-px origin-left scale-x-0 bg-[#9EFF00] transition-transform duration-700 group-hover:scale-x-100" />
+            </motion.li>
+          ))}
+        </ul>
+
+        <div className="mt-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4 text-sm text-white/50">
+          <p>
+            All slots include the football turf, cricket nets, floodlights, changing rooms, showers, and parking.
+          </p>
+          <p className="text-[#9EFF00]">
+            Pay 30% advance to lock the slot. Remainder due at the venue.
+          </p>
         </div>
       </div>
     </section>
   );
-};
-
-export default Pricing;
+}

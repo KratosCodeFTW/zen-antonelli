@@ -17,16 +17,15 @@ Modern 3D sports facility booking website (like https://elite-turd-slb.netlify.a
 | Weekend (Sat-Sun) | ₹800/hr | ₹1000/hr |
 
 ## Implemented Features
-- Hero section with 3D animations, glitch effect, floating elements
-- Features section (6 cards) + About section
-- **Full booking system** integrated with backend (calendar, slot filter, real-time availability from MongoDB)
-- Pricing section (4 cards)
-- Gallery with lightbox
-- Testimonials
-- Contact form (submits to backend)
-- Footer with facilities (Football + Cricket)
-- UPI QR payment modal
-- Mobile-responsive with hamburger menu
+- **Award-worthy visual redesign**: kinetic hero with masked line-by-line reveal, mouse-driven 3D tilt on accent word, spotlight-vignetted product photography, numbered manifesto chapters (Ch·01/02/03) with grayscale editorial frames + corner ticks, one slow outlined-text marquee, framer-motion scroll reveals, Lenis smooth momentum scrolling throughout
+- **Full booking system** integrated with backend (calendar, real-time availability from MongoDB, duplicate-slot prevention)
+- **Recurring weekly bookings** (up to 4 weeks) — one toggle books the same slot every week, skips clashes
+- **Admin Dashboard** (`/admin`) — Emergent Google OAuth, stats cards (total/today/revenue/pending), bookings table with filters + payment status editor + cancel action, contacts inbox, toast feedback
+- **Pricing** section (editorial big-number rows, hover accent line)
+- **Gallery** with lightbox and parallax cinematic frames
+- **Testimonials**, **Contact** form (submits to backend), **Footer** with giant "APEX." lockup
+- **Mobile responsive** with fullscreen hamburger menu
+- UPI QR payment modal (manual payment step — Razorpay & WhatsApp skipped by user)
 
 ## Backend APIs
 - `GET /api/` — health
@@ -35,8 +34,17 @@ Modern 3D sports facility booking website (like https://elite-turd-slb.netlify.a
 - `GET /api/bookings/availability/{date}` — real-time slot availability
 - `GET /api/bookings/{booking_id}` — get single booking
 - `DELETE /api/bookings/{booking_id}` — cancel booking (frees slots)
+- `POST /api/bookings/recurring` — repeat booking up to 4 weeks
 - `POST /api/contact` — submit contact form (with validation)
 - `GET /api/contact` — list contacts
+- `POST /api/auth/session` — exchange Emergent session_id for httpOnly cookie
+- `GET /api/auth/me` — return current user or 401
+- `POST /api/auth/logout` — clear session cookie
+- `GET /api/admin/bookings` — protected list
+- `GET /api/admin/stats` — dashboard stats
+- `GET /api/admin/contacts` — protected messages
+- `PATCH /api/admin/bookings/{id}/payment` — update payment status
+- `PATCH /api/admin/bookings/{id}/cancel` — admin cancel
 - `POST /api/blocked-slots` — admin: block slots
 - `GET /api/blocked-slots/{date}` — get blocked slots
 

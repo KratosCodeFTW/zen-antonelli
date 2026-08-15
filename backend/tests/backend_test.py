@@ -95,7 +95,7 @@ def test_weekend_booking_flag():
         "customer_name": "TEST_Weekend",
         "customer_phone": "+919876543212",
         "booking_date": date,
-        "slots": [{"slot_id": 201, "time": "20:00-21:00", "type": "night", "price": 1000}],
+        "slots": [{"slot_id": 210, "time": "20:00-21:00", "type": "night", "price": 1000}],
         "total_amount": 1000,
         "advance_paid": 300,
     }
