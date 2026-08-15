@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from typing import List
+from datetime import datetime
 import sys
 sys.path.append('/app/backend')
 from models.contact import Contact, ContactCreate
@@ -7,20 +8,38 @@ import os
 
 router = APIRouter(prefix="/contact", tags=["contact"])
 
-def get_db():
-    from motor.motor_asyncio import AsyncIOMotorClient
-    mongo_url = os.environ['MONGO_URL']
-    client = AsyncIOMotorClient(mongo_url)
-    return client[os.environ['DB_NAME']]
+from database import get_db
+
+def serialize_doc(doc):
+    if isinstance(doc.get('created_at'), datetime):
+        doc['created_at'] = doc['created_at'].isoformat()
+    return doc
+
+def deserialize_doc(doc):
+    if '_id' in doc:
+        del doc['_id']
+    if isinstance(doc.get('created_at'), str):
+        doc['created_at'] = datetime.fromisoformat(doc['created_at'])
+    return doc
 
 @router.post("", response_model=Contact)
 async def create_contact(contact_input: ContactCreate):
     """Submit a contact form"""
     db = get_db()
+    
+    # Validate input
+    if not contact_input.name or len(contact_input.name.strip()) < 2:
+        raise HTTPException(status_code=400, detail="Valid name is required")
+    if not contact_input.phone or len(contact_input.phone) < 10:
+        raise HTTPException(status_code=400, detail="Valid phone number is required")
+    if not contact_input.message or len(contact_input.message.strip()) < 5:
+        raise HTTPException(status_code=400, detail="Message must be at least 5 characters")
+    
     contact = Contact(**contact_input.dict())
     
     # Insert into database
-    result = await db.contacts.insert_one(contact.dict())
+    doc = serialize_doc(contact.dict())
+    result = await db.contacts.insert_one(doc)
     
     if not result.inserted_id:
         raise HTTPException(status_code=500, detail="Failed to submit contact form")
@@ -36,7 +55,7 @@ async def get_contacts(status: str = None):
         query['status'] = status
     
     contacts = await db.contacts.find(query).sort('created_at', -1).to_list(1000)
-    return [Contact(**contact) for contact in contacts]
+    return [Contact(**deserialize_doc(contact)) for contact in contacts]
 
 @router.patch("/{contact_id}/status")
 async def update_contact_status(contact_id: str, status: str):

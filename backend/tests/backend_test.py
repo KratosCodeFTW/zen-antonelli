@@ -1,0 +1,187 @@
+"""Apex Sports Arena backend API tests."""
+import os
+import pytest
+import requests
+from datetime import datetime, timedelta
+
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL") or "https://zen-antonelli-5.preview.emergentagent.com"
+API = f"{BASE_URL.rstrip('/')}/api"
+
+
+def _future_date(days_ahead=30, weekend=False):
+    d = datetime.utcnow().date() + timedelta(days=days_ahead)
+    # weekday(): Mon=0..Sun=6
+    while (d.weekday() in [5, 6]) != weekend:
+        d += timedelta(days=1)
+    return d.isoformat()
+
+
+@pytest.fixture(scope="module")
+def created_ids():
+    return []
+
+
+# ---------- Health ----------
+def test_root():
+    r = requests.get(f"{API}/")
+    assert r.status_code == 200
+    assert "message" in r.json()
+
+
+# ---------- Availability ----------
+def test_availability_new_date_returns_empty():
+    date = _future_date(60)
+    r = requests.get(f"{API}/bookings/availability/{date}")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["date"] == date
+    assert isinstance(data["unavailable_slots"], list)
+    # A fresh future date should have no bookings
+    assert data["unavailable_slots"] == []
+    assert data["total_bookings"] == 0
+
+
+# ---------- Booking creation & persistence ----------
+def test_create_booking_and_verify(created_ids):
+    date = _future_date(45, weekend=False)
+    payload = {
+        "customer_name": "TEST_John Doe",
+        "customer_phone": "+919876543210",
+        "booking_date": date,
+        "slots": [{"slot_id": 100, "time": "10:00-11:00", "type": "morning", "price": 700}],
+        "total_amount": 700,
+        "advance_paid": 210,
+        "special_notes": "test"
+    }
+    r = requests.post(f"{API}/bookings", json=payload)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["booking_id"].startswith("APX")
+    assert data["remaining_amount"] == 490
+    assert data["is_weekend"] is False
+    assert data["status"] == "confirmed"
+    created_ids.append((data["booking_id"], date, 100))
+
+    # Verify GET
+    r2 = requests.get(f"{API}/bookings/{data['booking_id']}")
+    assert r2.status_code == 200
+    assert r2.json()["customer_name"] == "TEST_John Doe"
+
+    # Verify availability now includes this slot
+    r3 = requests.get(f"{API}/bookings/availability/{date}")
+    assert 100 in r3.json()["unavailable_slots"]
+
+
+def test_duplicate_booking_returns_409(created_ids):
+    if not created_ids:
+        pytest.skip("Requires created booking")
+    _, date, slot_id = created_ids[0]
+    payload = {
+        "customer_name": "TEST_Dup",
+        "customer_phone": "+919876543211",
+        "booking_date": date,
+        "slots": [{"slot_id": slot_id, "time": "10:00-11:00", "type": "morning", "price": 700}],
+        "total_amount": 700,
+        "advance_paid": 210,
+    }
+    r = requests.post(f"{API}/bookings", json=payload)
+    assert r.status_code == 409
+    assert "already booked" in r.json()["detail"].lower()
+
+
+def test_weekend_booking_flag():
+    date = _future_date(30, weekend=True)
+    payload = {
+        "customer_name": "TEST_Weekend",
+        "customer_phone": "+919876543212",
+        "booking_date": date,
+        "slots": [{"slot_id": 201, "time": "20:00-21:00", "type": "night", "price": 1000}],
+        "total_amount": 1000,
+        "advance_paid": 300,
+    }
+    r = requests.post(f"{API}/bookings", json=payload)
+    assert r.status_code == 200
+    assert r.json()["is_weekend"] is True
+
+
+def test_invalid_name_rejected():
+    r = requests.post(f"{API}/bookings", json={
+        "customer_name": "A",
+        "customer_phone": "+919876543210",
+        "booking_date": _future_date(90),
+        "slots": [{"slot_id": 999, "time": "1", "type": "morning", "price": 700}],
+        "total_amount": 700, "advance_paid": 210,
+    })
+    assert r.status_code == 400
+
+
+def test_invalid_phone_rejected():
+    r = requests.post(f"{API}/bookings", json={
+        "customer_name": "TEST_Name",
+        "customer_phone": "123",
+        "booking_date": _future_date(91),
+        "slots": [{"slot_id": 998, "time": "1", "type": "morning", "price": 700}],
+        "total_amount": 700, "advance_paid": 210,
+    })
+    assert r.status_code == 400
+
+
+def test_empty_slots_rejected():
+    r = requests.post(f"{API}/bookings", json={
+        "customer_name": "TEST_Name",
+        "customer_phone": "+919876543210",
+        "booking_date": _future_date(92),
+        "slots": [],
+        "total_amount": 0, "advance_paid": 0,
+    })
+    assert r.status_code == 400
+
+
+# ---------- Cancellation restores availability ----------
+def test_cancel_booking_frees_slot(created_ids):
+    if not created_ids:
+        pytest.skip("Requires created booking")
+    booking_id, date, slot_id = created_ids[0]
+    r = requests.delete(f"{API}/bookings/{booking_id}")
+    assert r.status_code == 200
+    assert "cancelled" in r.json()["message"].lower()
+
+    r2 = requests.get(f"{API}/bookings/availability/{date}")
+    assert slot_id not in r2.json()["unavailable_slots"]
+
+
+def test_cancel_nonexistent_booking():
+    r = requests.delete(f"{API}/bookings/APX-does-not-exist")
+    assert r.status_code == 404
+
+
+# ---------- Contact ----------
+def test_contact_create_success():
+    r = requests.post(f"{API}/contact", json={
+        "name": "TEST_Contact",
+        "phone": "+919876543210",
+        "subject": "Testing",
+        "message": "This is a test message from backend_test"
+    })
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["status"] == "new"
+    assert data["name"] == "TEST_Contact"
+
+
+def test_contact_validation_short_message():
+    r = requests.post(f"{API}/contact", json={
+        "name": "TEST_Name",
+        "phone": "+919876543210",
+        "message": "hi"
+    })
+    assert r.status_code == 400
+
+
+def test_contact_validation_short_name():
+    r = requests.post(f"{API}/contact", json={
+        "name": "A",
+        "phone": "+919876543210",
+        "message": "valid message here"
+    })
+    assert r.status_code == 400

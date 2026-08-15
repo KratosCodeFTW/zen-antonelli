@@ -85,12 +85,14 @@ const Footer = () => {
               Our Facilities
             </h4>
             <ul className="space-y-2">
-              {facilities.map((facility, index) => (
-                <li key={index} className="text-gray-400 flex items-center space-x-2">
-                  <span className="text-[#9EFF00]">•</span>
-                  <span>{facility}</span>
-                </li>
-              ))}
+              <li className="text-gray-400 flex items-center space-x-2">
+                <span className="text-[#9EFF00]">⚽</span>
+                <span>Football Turfs</span>
+              </li>
+              <li className="text-gray-400 flex items-center space-x-2">
+                <span className="text-[#9EFF00]">🏏</span>
+                <span>Cricket Nets</span>
+              </li>
             </ul>
           </div>
 

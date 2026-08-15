@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
-import { Phone, MessageCircle, MapPin, Clock, Mail, Send } from 'lucide-react';
+import { Phone, MessageCircle, MapPin, Clock, Mail, Send, AlertCircle } from 'lucide-react';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
 
 const Contact = () => {
   const [formData, setFormData] = useState({
@@ -9,16 +13,27 @@ const Contact = () => {
     message: ''
   });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Mock submission - in real app, this would call backend API
-    console.log('Contact form submitted:', formData);
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
-      setFormData({ name: '', phone: '', subject: '', message: '' });
-    }, 3000);
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      await axios.post(`${API}/contact`, formData);
+      setSubmitted(true);
+      setTimeout(() => {
+        setSubmitted(false);
+        setFormData({ name: '', phone: '', subject: '', message: '' });
+      }, 3000);
+    } catch (err) {
+      console.error('Contact form error:', err);
+      setError(err.response?.data?.detail || 'Failed to send message. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleWhatsApp = () => {
@@ -165,6 +180,7 @@ const Contact = () => {
                   onClick={handleWhatsApp}
                   className="flex-1 px-6 py-3 bg-[#25D366] hover:bg-[#20BA5A] text-white rounded-lg font-bold transition-colors flex items-center justify-center space-x-2"
                   style={{ fontFamily: 'Orbitron, sans-serif' }}
+                  data-testid="whatsapp-btn"
                 >
                   <MessageCircle size={20} />
                   <span>Send via WhatsApp</span>
@@ -172,16 +188,24 @@ const Contact = () => {
                 <button
                   type="submit"
                   className="flex-1 neon-button flex items-center justify-center space-x-2"
-                  disabled={submitted}
+                  disabled={submitting || submitted}
+                  data-testid="send-message-btn"
                 >
                   <Send size={20} />
-                  <span>{submitted ? 'Sent!' : 'Send Message'}</span>
+                  <span>{submitting ? 'Sending...' : submitted ? 'Sent!' : 'Send Message'}</span>
                 </button>
               </div>
             </form>
 
+            {error && (
+              <div className="mt-4 p-4 bg-red-500/10 border border-red-500 rounded-lg flex items-start space-x-2">
+                <AlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={18} />
+                <p className="text-red-400 text-sm">{error}</p>
+              </div>
+            )}
+
             {submitted && (
-              <div className="mt-4 p-4 bg-[#9EFF00]/10 border border-[#9EFF00] rounded-lg text-center">
+              <div className="mt-4 p-4 bg-[#9EFF00]/10 border border-[#9EFF00] rounded-lg text-center" data-testid="contact-success">
                 <p className="text-[#9EFF00] font-semibold">Message sent successfully! We'll get back to you soon.</p>
               </div>
             )}

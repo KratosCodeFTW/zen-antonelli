@@ -136,7 +136,7 @@ const Pricing = () => {
               {/* CTA Button */}
               <button
                 onClick={() => document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' })}
-                className={`w-full py-3 rounded-lg font-bold transition-all ${
+                className={`w-full py-3 rounded-lg font-bold transition-all relative z-10 ${
                   plan.popular
                     ? 'neon-button'
                     : 'bg-white/5 border border-[#9EFF00]/30 text-white hover:bg-[#9EFF00] hover:text-black'

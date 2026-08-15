@@ -7,11 +7,7 @@ import os
 
 router = APIRouter(prefix="/blocked-slots", tags=["blocked-slots"])
 
-def get_db():
-    from motor.motor_asyncio import AsyncIOMotorClient
-    mongo_url = os.environ['MONGO_URL']
-    client = AsyncIOMotorClient(mongo_url)
-    return client[os.environ['DB_NAME']]
+from database import get_db
 
 @router.post("", response_model=BlockedSlot)
 async def create_blocked_slots(blocked_input: BlockedSlotCreate):
