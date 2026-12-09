@@ -9,7 +9,8 @@ import sys
 
 # Add routes directory to path
 sys.path.append('/app/backend')
-from routes import bookings, contact, blocked_slots, auth, admin
+from routes import bookings, contact, blocked_slots, auth, admin, uploads
+from storage import init_storage
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -36,6 +37,8 @@ api_router.include_router(contact.router)
 api_router.include_router(blocked_slots.router)
 api_router.include_router(auth.router)
 api_router.include_router(admin.router)
+api_router.include_router(uploads.router)
+api_router.include_router(uploads.file_router)
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -58,3 +61,12 @@ logger = logging.getLogger(__name__)
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
+
+
+@app.on_event("startup")
+async def startup_storage():
+    try:
+        init_storage()
+        logger.info("Emergent object storage initialized")
+    except Exception as e:
+        logger.error(f"Storage init failed: {e}")

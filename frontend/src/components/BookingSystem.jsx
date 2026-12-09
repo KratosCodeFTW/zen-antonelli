@@ -25,6 +25,12 @@ export default function BookingSystem() {
   const [weeks, setWeeks] = useState(4);
   const [recurringResult, setRecurringResult] = useState(null);
 
+  // Payment proof
+  const [utr, setUtr] = useState('');
+  const [screenshot, setScreenshot] = useState(null);
+  const [screenshotPreview, setScreenshotPreview] = useState(null);
+  const [uploading, setUploading] = useState(false);
+
   const categories = [
     { id: 'all', label: 'All 24 hrs' },
     { id: 'morning', label: 'Morning' },
@@ -84,7 +90,28 @@ export default function BookingSystem() {
   const handlePaymentComplete = async () => {
     setSubmitting(true);
     setError(null);
+
+    // Validate UTR
+    if (!utr || utr.trim().length < 6) {
+      setError('Please enter your UPI transaction ID (UTR) — at least 6 characters.');
+      setSubmitting(false);
+      return;
+    }
+
     try {
+      // Upload screenshot first if provided
+      let screenshotPath = '';
+      if (screenshot) {
+        setUploading(true);
+        const fd = new FormData();
+        fd.append('file', screenshot);
+        const upRes = await axios.post(`${API}/upload/payment-proof`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        screenshotPath = upRes.data.path;
+        setUploading(false);
+      }
+
       if (recurring && weeks > 1) {
         const payload = {
           customer_name: bookingDetails.name,
@@ -93,6 +120,8 @@ export default function BookingSystem() {
           weeks: Math.min(weeks, 4),
           slot_ids: selectedSlots.map((s) => s.id),
           slots_meta: selectedSlots.map((s) => ({ slot_id: s.id, time: s.time, type: s.slot })),
+          utr_number: utr.trim(),
+          payment_screenshot_path: screenshotPath,
           special_notes: bookingDetails.notes || '',
         };
         const r = await axios.post(`${API}/bookings/recurring`, payload);
@@ -112,6 +141,8 @@ export default function BookingSystem() {
           })),
           total_amount: total,
           advance_paid: advance,
+          utr_number: utr.trim(),
+          payment_screenshot_path: screenshotPath,
           special_notes: bookingDetails.notes || '',
         };
         const r = await axios.post(`${API}/bookings`, payload);
@@ -126,7 +157,10 @@ export default function BookingSystem() {
         setBookingDetails({ name: '', phone: '', notes: '' });
         setConfirmedBookingId(null);
         setRecurringResult(null);
-      }, 6000);
+        setUtr('');
+        setScreenshot(null);
+        setScreenshotPreview(null);
+      }, 10000);
     } catch (err) {
       if (err.response?.status === 409) {
         setError('One or more slots were just booked by someone else. Refreshing...');
@@ -136,7 +170,24 @@ export default function BookingSystem() {
       await fetchAvailability(selectedDate);
     } finally {
       setSubmitting(false);
+      setUploading(false);
     }
+  };
+
+  const handleScreenshotChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/jpg'].includes(file.type)) {
+      setError('Only JPG/PNG/WEBP images allowed.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Screenshot must be under 5 MB.');
+      return;
+    }
+    setError(null);
+    setScreenshot(file);
+    setScreenshotPreview(URL.createObjectURL(file));
   };
 
   const filteredSlots =
@@ -494,6 +545,63 @@ export default function BookingSystem() {
                 </div>
               </div>
 
+              {/* UTR */}
+              <div className="mb-4">
+                <label className="block text-[10px] uppercase tracking-[0.3em] text-white/50 mb-2" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                  UPI Transaction ID (UTR) *
+                </label>
+                <input
+                  type="text"
+                  value={utr}
+                  onChange={(e) => setUtr(e.target.value)}
+                  placeholder="e.g. 324567891234"
+                  data-testid="utr-input"
+                  className="w-full bg-transparent border border-white/20 px-3 py-3 text-white text-sm placeholder:text-white/30 focus:outline-none focus:border-[#9EFF00] transition-colors"
+                  autoComplete="off"
+                />
+                <p className="mt-1.5 text-[11px] text-white/40">
+                  You'll see this in your UPI app after payment — tap the transaction to find it.
+                </p>
+              </div>
+
+              {/* Screenshot */}
+              <div className="mb-4">
+                <label className="block text-[10px] uppercase tracking-[0.3em] text-white/50 mb-2" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                  Payment screenshot (optional but helps us verify faster)
+                </label>
+                <label
+                  htmlFor="screenshot-upload"
+                  className="flex items-center justify-between gap-3 border border-dashed border-white/25 px-4 py-3 cursor-pointer hover:border-[#9EFF00] transition-colors"
+                >
+                  <span className="text-xs text-white/60">
+                    {screenshot ? screenshot.name : 'Tap to upload (JPG/PNG · max 5MB)'}
+                  </span>
+                  <span className="text-[#9EFF00] text-xs font-bold tracking-[0.2em]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                    {screenshot ? 'CHANGE' : 'UPLOAD'}
+                  </span>
+                </label>
+                <input
+                  id="screenshot-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/jpg"
+                  onChange={handleScreenshotChange}
+                  data-testid="screenshot-upload"
+                  className="hidden"
+                />
+                {screenshotPreview && (
+                  <div className="mt-3 relative inline-block">
+                    <img src={screenshotPreview} alt="preview" className="max-h-32 border border-white/20" />
+                    <button
+                      onClick={() => { setScreenshot(null); setScreenshotPreview(null); }}
+                      className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white text-xs rounded-full flex items-center justify-center hover:bg-red-600"
+                      type="button"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+
               {error && (
                 <div className="mb-4 border border-red-500/50 bg-red-500/5 p-3 text-sm text-red-400">
                   {error}
@@ -508,9 +616,9 @@ export default function BookingSystem() {
                 style={{ fontFamily: 'Orbitron, sans-serif' }}
               >
                 {submitting ? (
-                  <><Loader size={14} className="inline mr-2 animate-spin" />Confirming…</>
+                  <><Loader size={14} className="inline mr-2 animate-spin" />{uploading ? 'Uploading…' : 'Submitting…'}</>
                 ) : (
-                  "I've paid → Confirm"
+                  "Submit for verification →"
                 )}
               </button>
               <button
@@ -546,14 +654,17 @@ export default function BookingSystem() {
               </div>
               <h3 className="text-2xl font-black text-white mb-2" style={{ fontFamily: 'Orbitron, sans-serif' }}>
                 {recurringResult
-                  ? `${recurringResult.confirmed} of ${recurringResult.total_weeks} weeks booked`
-                  : 'Booked. See you on the pitch.'}
+                  ? `${recurringResult.confirmed} of ${recurringResult.total_weeks} weeks submitted`
+                  : 'Payment submitted'}
               </h3>
+              <div className="inline-block mt-1 px-3 py-1 border border-yellow-400/50 text-yellow-400 text-[10px] uppercase tracking-[0.3em]" style={{ fontFamily: 'Orbitron, sans-serif' }}>
+                Pending verification
+              </div>
 
               {confirmedBookingId && (
                 <div className="mt-4 border border-[#9EFF00]/40 bg-[#9EFF00]/5 py-3 px-4">
                   <div className="text-[10px] uppercase tracking-[0.3em] text-white/50">Booking ID</div>
-                  <div className="mt-1 font-mono text-sm text-[#9EFF00]">{confirmedBookingId}</div>
+                  <div className="mt-1 font-mono text-sm text-[#9EFF00]" data-testid="confirmed-booking-id">{confirmedBookingId}</div>
                 </div>
               )}
 
@@ -570,8 +681,8 @@ export default function BookingSystem() {
                 </ul>
               )}
 
-              <p className="mt-6 text-sm text-white/60">
-                📲 Confirmation sent to {bookingDetails.phone}
+              <p className="mt-6 text-sm text-white/70 leading-relaxed">
+                Our team will verify your UPI payment and confirm the booking shortly. You'll get a WhatsApp message on <span className="text-white font-semibold">{bookingDetails.phone}</span> once approved.
               </p>
               <button
                 onClick={() => setShowConfirmation(false)}

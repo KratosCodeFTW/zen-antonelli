@@ -16,6 +16,8 @@ class BookingCreate(BaseModel):
     slots: List[SlotDetail]
     total_amount: int
     advance_paid: int
+    utr_number: Optional[str] = ""
+    payment_screenshot_path: Optional[str] = ""
     special_notes: Optional[str] = ""
 
 class Booking(BaseModel):
@@ -28,7 +30,11 @@ class Booking(BaseModel):
     total_amount: int
     advance_paid: int
     remaining_amount: int
-    payment_status: str = "pending"  # pending, paid, completed
+    payment_status: str = "pending_verification"  # pending_verification, verified, rejected, completed
+    utr_number: Optional[str] = ""
+    payment_screenshot_path: Optional[str] = ""
+    whatsapp_sent: bool = False
+    rejection_reason: Optional[str] = ""
     special_notes: Optional[str] = ""
     status: str = "confirmed"  # confirmed, cancelled
     is_weekend: bool

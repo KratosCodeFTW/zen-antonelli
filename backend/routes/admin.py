@@ -68,6 +68,65 @@ async def admin_cancel_booking(booking_id: str, request: Request):
     return {'message': 'Booking cancelled', 'booking_id': booking_id}
 
 
+@router.patch("/bookings/{booking_id}/approve")
+async def admin_approve_payment(booking_id: str, request: Request):
+    """Approve the payment — moves booking from pending_verification -> verified."""
+    await get_current_user(request)
+    db = get_db()
+    booking = await db.bookings.find_one({'booking_id': booking_id}, {'_id': 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking.get('payment_status') == 'verified':
+        raise HTTPException(status_code=400, detail="Already verified")
+    if booking.get('status') == 'cancelled':
+        raise HTTPException(status_code=400, detail="Booking is cancelled")
+    await db.bookings.update_one(
+        {'booking_id': booking_id},
+        {'$set': {
+            'payment_status': 'verified',
+            'rejection_reason': '',
+            'updated_at': datetime.now(timezone.utc).isoformat(),
+        }}
+    )
+    return {'message': 'Payment approved', 'booking_id': booking_id, 'payment_status': 'verified'}
+
+
+@router.patch("/bookings/{booking_id}/reject")
+async def admin_reject_payment(booking_id: str, request: Request, reason: Optional[str] = ""):
+    """Reject the payment — frees the slots so another customer can book."""
+    await get_current_user(request)
+    db = get_db()
+    booking = await db.bookings.find_one({'booking_id': booking_id}, {'_id': 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    await db.bookings.update_one(
+        {'booking_id': booking_id},
+        {'$set': {
+            'payment_status': 'rejected',
+            'rejection_reason': reason or 'Payment could not be verified',
+            'updated_at': datetime.now(timezone.utc).isoformat(),
+        }}
+    )
+    return {'message': 'Payment rejected; slots are now free', 'booking_id': booking_id}
+
+
+@router.patch("/bookings/{booking_id}/notified")
+async def admin_mark_notified(booking_id: str, request: Request):
+    """Mark that owner-WhatsApp notification was sent — prevents duplicate sends."""
+    await get_current_user(request)
+    db = get_db()
+    result = await db.bookings.update_one(
+        {'booking_id': booking_id, 'whatsapp_sent': {'$ne': True}},
+        {'$set': {
+            'whatsapp_sent': True,
+            'updated_at': datetime.now(timezone.utc).isoformat(),
+        }}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=409, detail="Already notified or booking not found")
+    return {'message': 'Marked as notified', 'booking_id': booking_id}
+
+
 @router.get("/stats")
 async def admin_stats(request: Request):
     """Dashboard statistics."""

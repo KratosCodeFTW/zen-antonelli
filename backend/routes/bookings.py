@@ -42,9 +42,12 @@ async def create_booking(booking_input: BookingCreate):
         raise HTTPException(status_code=400, detail="At least one slot must be selected")
     
     # Check for duplicate slots (concurrency safety)
+    # Any confirmed booking (regardless of payment_status) reserves the slot,
+    # EXCEPT rejected ones (admin rejected the payment → slot is free)
     existing_bookings = await db.bookings.find({
         'booking_date': booking_input.booking_date,
-        'status': 'confirmed'
+        'status': 'confirmed',
+        'payment_status': {'$ne': 'rejected'},
     }).to_list(1000)
     
     # Collect already booked slot IDs
@@ -82,6 +85,10 @@ async def create_booking(booking_input: BookingCreate):
     if not booking_input.customer_name or len(booking_input.customer_name.strip()) < 2:
         raise HTTPException(status_code=400, detail="Valid customer name is required")
     
+    # Require UTR (transaction ID) for payment verification
+    if not booking_input.utr_number or len(booking_input.utr_number.strip()) < 6:
+        raise HTTPException(status_code=400, detail="UPI transaction ID (UTR) is required — at least 6 characters")
+    
     # Calculate remaining amount
     remaining_amount = booking_input.total_amount - booking_input.advance_paid
     
@@ -118,13 +125,14 @@ async def get_bookings(date: Optional[str] = None, status: Optional[str] = None)
 
 @router.get("/availability/{date}")
 async def get_availability(date: str):
-    """Get available slots for a specific date"""
+    """Get available slots for a specific date. Active (non-rejected) bookings reserve slots."""
     db = get_db()
     
-    # Get all bookings for this date
+    # Get all active bookings for this date (confirmed status, not rejected payment)
     bookings = await db.bookings.find({
         'booking_date': date,
-        'status': 'confirmed'
+        'status': 'confirmed',
+        'payment_status': {'$ne': 'rejected'},
     }).to_list(1000)
     
     # Get blocked slots
@@ -185,6 +193,8 @@ class RecurringBookingCreate(BaseModel):
     weeks: int               # number of weeks (max 4)
     slot_ids: _List[int]     # slot IDs to repeat weekly
     slots_meta: _List[dict]  # [{slot_id, time, type}] to price correctly
+    utr_number: Optional[str] = ""
+    payment_screenshot_path: Optional[str] = ""
     special_notes: Optional[str] = ""
 
 
@@ -225,7 +235,8 @@ async def create_recurring_booking(payload: RecurringBookingCreate):
         # Check availability
         existing = await db.bookings.find({
             'booking_date': date_str,
-            'status': 'confirmed'
+            'status': 'confirmed',
+            'payment_status': {'$ne': 'rejected'},
         }).to_list(1000)
         taken = set()
         for b in existing:
@@ -269,6 +280,8 @@ async def create_recurring_booking(payload: RecurringBookingCreate):
             total_amount=total_amount,
             advance_paid=advance_paid,
             remaining_amount=total_amount - advance_paid,
+            utr_number=payload.utr_number or "",
+            payment_screenshot_path=payload.payment_screenshot_path or "",
             special_notes=payload.special_notes,
             is_weekend=is_weekend,
         )
